@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import Header from '../components/Header';
 
 const themeColors = {
   primary: '#F4C430',
@@ -24,12 +25,7 @@ const HomeScreen = () => {
       <StatusBar barStyle="light-content" backgroundColor="#131313" />
 
       {/* --- HEADER --- */}
-      <View style={styles.header}>
-        <Text style={styles.headerLogo}>LinkTasker</Text>
-        <TouchableOpacity style={styles.headerRight} activeOpacity={0.7}>
-          <Ionicons name="menu" size={24} color="#FFFFFF" />
-        </TouchableOpacity>
-      </View>
+      <Header />
 
       <ScrollView
         style={styles.scrollView}
@@ -292,19 +288,6 @@ const HomeScreen = () => {
 
 const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: '#0E0E0E' },
-  header: {
-    backgroundColor: '#131313',
-    borderBottomWidth: 1,
-    borderBottomColor: 'rgba(57,57,57,0.4)',
-    paddingTop: 48,
-    paddingBottom: 14,
-    paddingHorizontal: 24,
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  headerLogo: { fontWeight: '800', fontSize: 20, color: '#F4C430', letterSpacing: 0.5 },
-  headerRight: { padding: 4 },
   scrollView: { flex: 1 },
   scrollContent: { paddingBottom: 0 },
   heroSection: { paddingHorizontal: 24, paddingTop: 40, paddingBottom: 32, alignItems: 'center' },

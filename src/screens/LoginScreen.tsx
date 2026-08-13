@@ -13,6 +13,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../contexts/AuthContext';
 import { themeColors } from '../theme/colors';
 import { navigationRef } from '../navigation/navigationRef';
+import Header from '../components/Header';
+import FormMessage from '../components/FormMessage';
 
 const LoginScreen: React.FC = () => {
   const { login, rememberedPhone } = useAuth();
@@ -20,7 +22,7 @@ const LoginScreen: React.FC = () => {
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(!!rememberedPhone);
   const [loading, setLoading] = useState(false);
-  
+
   // UI states
   const [showPassword, setShowPassword] = useState(false);
   const [emailError, setEmailError] = useState('');
@@ -38,7 +40,7 @@ const LoginScreen: React.FC = () => {
     setEmailError('');
     setPasswordError('');
     setGlobalError('');
-    
+
     let hasError = false;
     if (!identifier.trim()) {
       setEmailError('Email address is required.');
@@ -48,7 +50,7 @@ const LoginScreen: React.FC = () => {
       setPasswordError('Password is required.');
       hasError = true;
     }
-    
+
     if (hasError) return;
 
     setLoading(true);
@@ -67,6 +69,7 @@ const LoginScreen: React.FC = () => {
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
+      <Header />
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
@@ -75,21 +78,20 @@ const LoginScreen: React.FC = () => {
           <Text style={styles.title}>Welcome back</Text>
           <Text style={styles.subtitle}>Sign in to your LinkTasker account</Text>
 
-          {/* Email Field */}
+          {/* Username Field */}
           <View style={styles.inputContainer}>
-            <Text style={styles.label}>EMAIL ADDRESS</Text>
+            <Text style={styles.label}>USERNAME</Text>
             <View style={[styles.inputWrapper, emailError ? styles.inputErrorBorder : null]}>
               <Ionicons name="person-outline" size={20} color="#666" style={styles.inputIcon} />
               <TextInput
                 style={styles.input}
-                placeholder="Enter your email address"
+                placeholder="Enter your username"
                 placeholderTextColor="#666"
                 value={identifier}
                 onChangeText={(text) => {
                   setIdentifier(text);
                   setEmailError('');
                 }}
-                keyboardType="email-address"
                 autoCapitalize="none"
               />
             </View>
@@ -131,8 +133,8 @@ const LoginScreen: React.FC = () => {
               </View>
               <Text style={styles.rememberText}>Remember me</Text>
             </TouchableOpacity>
-            
-            <TouchableOpacity>
+
+            <TouchableOpacity onPress={() => navigationRef.navigate('ForgotPassword' as never)}>
               <Text style={styles.forgotPassword}>Forgot password?</Text>
             </TouchableOpacity>
           </View>
@@ -148,24 +150,39 @@ const LoginScreen: React.FC = () => {
             </Text>
           </TouchableOpacity>
 
+          <View style={styles.separatorContainer}>
+            <View style={styles.separatorLine} />
+            <Text style={styles.separatorText}>OR CONTINUE WITH</Text>
+            <View style={styles.separatorLine} />
+          </View>
+
+          <View style={styles.socialButtonsContainer}>
+            <TouchableOpacity style={styles.socialButton}>
+              <Ionicons name="logo-google" size={16} color="#FFF" style={styles.socialIcon} />
+              <Text style={styles.socialButtonText}>Google</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.socialButton}>
+              <Ionicons name="logo-apple" size={16} color="#FFF" style={styles.socialIcon} />
+              <Text style={styles.socialButtonText}>Apple</Text>
+            </TouchableOpacity>
+            <TouchableOpacity style={styles.socialButton}>
+              <Ionicons name="logo-twitter" size={16} color="#FFF" style={styles.socialIcon} />
+              <Text style={styles.socialButtonText}>Twitter</Text>
+            </TouchableOpacity>
+          </View>
+
+          <View style={styles.footerContainer}>
+            <Text style={styles.footerText}>Don't have an account? </Text>
+            <TouchableOpacity>
+              <Text style={styles.signUpText}>Sign up free</Text>
+            </TouchableOpacity>
+          </View>
+
           {/* Global Error */}
-          {globalError ? (
-            <View style={styles.globalErrorContainer}>
-              <Ionicons name="alert-circle" size={20} color="#ff6b6b" />
-              <Text style={styles.globalErrorText}>{globalError}</Text>
-            </View>
-          ) : null}
+          {globalError ? <FormMessage type="error" message={globalError} /> : null}
         </View>
 
-        {/* Back to Home */}
-        <TouchableOpacity
-          style={styles.backToHomeBtn}
-          onPress={() => navigationRef.navigate('Home' as never)}
-          activeOpacity={0.7}
-        >
-          <Ionicons name="arrow-back" size={15} color={themeColors.primary} />
-          <Text style={styles.backToHomeText}>Back to Home</Text>
-        </TouchableOpacity>
+
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -174,24 +191,19 @@ const LoginScreen: React.FC = () => {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: '#121212', // Dark background as per image
+    backgroundColor: '#0E0E0E',
   },
   scrollContent: {
     flexGrow: 1,
     justifyContent: 'center',
-    padding: 20,
+    padding: 24,
   },
   card: {
-    backgroundColor: '#1A1A1A',
-    borderRadius: 16,
-    padding: 24,
+    backgroundColor: 'rgba(19, 19, 19, 0.9)',
+    borderRadius: 40,
+    padding: 32,
     borderWidth: 1,
-    borderColor: '#333',
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 10 },
-    shadowOpacity: 0.5,
-    shadowRadius: 20,
-    elevation: 10,
+    borderColor: 'rgba(255, 255, 255, 0.05)',
   },
   title: {
     fontSize: 32,
@@ -199,6 +211,7 @@ const styles = StyleSheet.create({
     color: '#FFFFFF',
     marginBottom: 8,
     textAlign: 'center',
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
   },
   subtitle: {
     fontSize: 14,
@@ -219,12 +232,12 @@ const styles = StyleSheet.create({
   inputWrapper: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#262626',
+    backgroundColor: '#1A1A1A',
     borderWidth: 1,
     borderColor: '#333',
-    borderRadius: 8,
+    borderRadius: 12,
     height: 52,
-    paddingHorizontal: 12,
+    paddingHorizontal: 16,
   },
   inputErrorBorder: {
     borderColor: '#ff6b6b',
@@ -263,7 +276,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: '#555',
     backgroundColor: '#1A1A1A',
-    borderRadius: 4,
+    borderRadius: 6,
     justifyContent: 'center',
     alignItems: 'center',
     marginRight: 8,
@@ -284,7 +297,7 @@ const styles = StyleSheet.create({
   loginButton: {
     backgroundColor: themeColors.primary,
     height: 52,
-    borderRadius: 8,
+    borderRadius: 12,
     justifyContent: 'center',
     alignItems: 'center',
     marginBottom: 16,
@@ -297,32 +310,60 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
   },
-  globalErrorContainer: {
+
+  separatorContainer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginVertical: 24,
+  },
+  separatorLine: {
+    flex: 1,
+    height: 1,
+    backgroundColor: '#333',
+  },
+  separatorText: {
+    color: '#666',
+    paddingHorizontal: 16,
+    fontSize: 10,
+    fontWeight: '600',
+    letterSpacing: 1,
+  },
+  socialButtonsContainer: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 32,
+    gap: 8,
+  },
+  socialButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(255, 107, 107, 0.1)',
+    flex: 1,
+    height: 44,
     borderWidth: 1,
-    borderColor: '#ff6b6b',
-    borderRadius: 8,
-    paddingVertical: 12,
+    borderColor: '#333',
+    borderRadius: 12,
+    backgroundColor: 'transparent',
+  },
+  socialIcon: {
+    marginRight: 6,
+  },
+  socialButtonText: {
+    color: '#FFF',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  footerContainer: {
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
     marginTop: 8,
   },
-  globalErrorText: {
-    color: '#ff6b6b',
-    marginLeft: 8,
+  footerText: {
+    color: '#A0A0A0',
     fontSize: 14,
-    fontWeight: 'bold',
   },
-  backToHomeBtn: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    marginTop: 20,
-    paddingVertical: 10,
-  },
-  backToHomeText: {
+  signUpText: {
     color: themeColors.primary,
     fontSize: 14,
     fontWeight: '600',

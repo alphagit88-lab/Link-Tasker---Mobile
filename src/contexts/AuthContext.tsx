@@ -5,39 +5,37 @@ import { api } from '../config/api';
 import { ENDPOINTS } from '../config/endpoints';
 import { requestUserPermission, getFcmToken, updatePushToken, registerAppWithFCM } from '../utils/fcmNotifications';
 
+export interface Profile {
+  id: number;
+  profileTypeId: number;
+  profileCategoryId: number;
+  profileCategory: string;
+  profileName: string;
+  jobsPosted: number;
+}
+
 export interface User {
   id: number;
   name: string;
-  phone: string;
   email: string;
-  role: 'customer' | 'supplier' | 'admin' | 'driver';
-  supplierType?: string;
-  supplierId?: number;
-  canViewBilling?: boolean;
-  profilePhoto?: string;
-  userType?: string;
+  userType: string;
 }
 
 export interface SignupData {
   name: string;
-  phone: string;
   email: string;
   password: string;
-  role: 'customer' | 'supplier';
-  supplierType?: string;
+  userType: string;
 }
 
 interface AuthContextType {
   user: User | null;
+  profiles: Profile[];
   token: string | null;
   loading: boolean;
   login: (identifier: string, password: string, rememberMe?: boolean) => Promise<{ success: boolean; message?: string }>;
-  signup: (data: SignupData) => Promise<{ success: boolean; message?: string }>;
-  updateProfile: (email: string) => Promise<{ success: boolean; message?: string }>;
-  updateProfilePhoto: (uri: string) => Promise<{ success: boolean; message?: string }>;
-  changePassword: (newPassword: string) => Promise<{ success: boolean; message?: string }>;
+  forgotPassword: (email: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => Promise<void>;
-  refreshUser: () => Promise<void>;
   isAuthenticated: boolean;
   rememberedPhone: string | null;
 }
@@ -46,6 +44,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
+  const [profiles, setProfiles] = useState<Profile[]>([]);
   const [token, setToken] = useState<string | null>(null);
   const [rememberedPhone, setRememberedPhone] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -85,11 +84,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     try {
       const storedToken = await AsyncStorage.getItem('token');
       const storedUser = await AsyncStorage.getItem('user');
+      const storedProfiles = await AsyncStorage.getItem('profiles');
       const storedPhone = await AsyncStorage.getItem('rememberedPhone');
 
       if (storedToken && storedUser) {
         setToken(storedToken);
         setUser(JSON.parse(storedUser));
+      }
+      if (storedProfiles) {
+        setProfiles(JSON.parse(storedProfiles));
       }
       if (storedPhone) {
         setRememberedPhone(storedPhone);
@@ -109,15 +112,21 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         remember: rememberMe,
       };
 
-      const response = await api.post<{ user: User; token: string }>(ENDPOINTS.AUTH.LOGIN, requestData);
+      const response = await api.post<{ user: User; token?: string; profiles?: Profile[] }>(ENDPOINTS.AUTH.LOGIN, requestData);
 
       if (response.success && response.data) {
-        const { user, token } = response.data;
+        const { user, token, profiles: userProfiles } = response.data;
         if (token) {
           await AsyncStorage.setItem('token', token);
           setToken(token);
         }
         await AsyncStorage.setItem('user', JSON.stringify(user));
+        setUser(user);
+
+        if (userProfiles) {
+          await AsyncStorage.setItem('profiles', JSON.stringify(userProfiles));
+          setProfiles(userProfiles);
+        }
 
         if (rememberMe) {
           await AsyncStorage.setItem('rememberedPhone', identifier);
@@ -126,18 +135,6 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           await AsyncStorage.removeItem('rememberedPhone');
           setRememberedPhone(null);
         }
-
-        setUser(user);
-
-        // Refresh user to get latest profile photo
-        try {
-          const refreshResponse = await api.get<{ user: User }>(ENDPOINTS.AUTH.ME);
-          if (refreshResponse.success && refreshResponse.data) {
-            const updatedUser = refreshResponse.data.user;
-            await AsyncStorage.setItem('user', JSON.stringify(updatedUser));
-            setUser(updatedUser);
-          }
-        } catch {}
 
         return { success: true };
       } else {
@@ -151,127 +148,28 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  const signup = async (data: SignupData) => {
+  const forgotPassword = async (email: string) => {
     try {
-      const response = await api.post<{ user: User; token: string }>(ENDPOINTS.AUTH.SIGNUP, data);
-
-      if (response.success && response.data) {
-        const { user, token } = response.data;
-        if (token) {
-          await AsyncStorage.setItem('token', token);
-          setToken(token);
-        }
-        await AsyncStorage.setItem('user', JSON.stringify(user));
-        setUser(user);
-
-        // Refresh user to get latest profile photo
-        try {
-          const refreshResponse = await api.get<{ user: User }>(ENDPOINTS.AUTH.ME);
-          if (refreshResponse.success && refreshResponse.data) {
-            const updatedUser = refreshResponse.data.user;
-            await AsyncStorage.setItem('user', JSON.stringify(updatedUser));
-            setUser(updatedUser);
-          }
-        } catch {}
-
-        return { success: true };
-      } else {
-        return { success: false, message: response.message || 'Signup failed' };
-      }
-    } catch (error) {
-      return {
-        success: false,
-        message: error instanceof Error ? error.message : 'Signup failed',
-      };
-    }
-  };
-
-  const updateProfile = async (email: string) => {
-    try {
-      const response = await api.put<{ user: User }>(ENDPOINTS.AUTH.UPDATE_PROFILE, { email });
-
-      if (response.success && response.data) {
-        const { user: updatedUser } = response.data;
-        const newUser = { ...user, ...updatedUser };
-        await AsyncStorage.setItem('user', JSON.stringify(newUser));
-        setUser(newUser as User);
-        return { success: true };
-      } else {
-        return { success: false, message: response.message || 'Update failed' };
-      }
-    } catch (error) {
-      return {
-        success: false,
-        message: error instanceof Error ? error.message : 'Update failed',
-      };
-    }
-  };
-
-  const updateProfilePhoto = async (uri: string) => {
-    try {
-      const fileType = uri.split('.').pop();
-      const formData = new FormData();
-      formData.append('profilePhoto', {
-        uri,
-        name: `avatar_${Date.now()}.${fileType}`,
-        type: `image/${fileType === 'jpg' ? 'jpeg' : fileType}`,
-      } as any);
-
-      const response = await api.put<{ user: User }>('/auth/profile/photo', formData);
-
-      if (response.success && response.data) {
-        const { user: updatedUser } = response.data;
-        const newUser = { ...user, ...updatedUser };
-        await AsyncStorage.setItem('user', JSON.stringify(newUser));
-        setUser(newUser as User);
-        return { success: true };
-      } else {
-        return { success: false, message: response.message || 'Update failed' };
-      }
-    } catch (error) {
-      return {
-        success: false,
-        message: error instanceof Error ? error.message : 'Update failed',
-      };
-    }
-  };
-
-  const changePassword = async (newPassword: string) => {
-    try {
-      const response = await api.put(ENDPOINTS.AUTH.UPDATE_PASSWORD, { newPassword });
-
+      const response = await api.post(ENDPOINTS.AUTH.FORGOT_PASSWORD, { email });
       if (response.success) {
-        return { success: true };
+        return { success: true, message: response.message };
       } else {
-        return { success: false, message: response.message || 'Change password failed' };
+        return { success: false, message: response.message || 'Failed to send reset email' };
       }
     } catch (error) {
       return {
         success: false,
-        message: error instanceof Error ? error.message : 'Change password failed',
+        message: error instanceof Error ? error.message : 'Failed to send reset email',
       };
-    }
-  };
-
-  const refreshUser = async () => {
-    try {
-      const response = await api.get<{ user: User }>(ENDPOINTS.AUTH.ME);
-      if (response.success && response.data) {
-        const updatedUser = response.data.user;
-        await AsyncStorage.setItem('user', JSON.stringify(updatedUser));
-        setUser(updatedUser);
-      }
-    } catch (error) {
-      console.error('Error refreshing user:', error);
     }
   };
 
   const logout = async () => {
     try {
-      await AsyncStorage.removeItem('token');
-      await AsyncStorage.removeItem('user');
+      await AsyncStorage.multiRemove(['token', 'user', 'profiles']);
       setToken(null);
       setUser(null);
+      setProfiles([]);
     } catch (error) {
       console.error('Error logging out:', error);
     }
@@ -281,15 +179,12 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     <AuthContext.Provider
       value={{
         user,
+        profiles,
         token,
         loading,
         login,
-        signup,
-        updateProfile,
-        updateProfilePhoto,
-        changePassword,
+        forgotPassword,
         logout,
-        refreshUser,
         isAuthenticated: !!token && !!user,
         rememberedPhone,
       }}
