@@ -54,7 +54,14 @@ const Header: React.FC<HeaderProps> = ({ showAvatar = false }) => {
         <TouchableOpacity style={styles.avatarModalOverlay} activeOpacity={1} onPress={() => setAvatarMenuOpen(false)}>
           <View style={styles.avatarWidgetContainer}>
             
-            <TouchableOpacity style={styles.avatarWidgetRow} activeOpacity={0.7}>
+            <TouchableOpacity 
+              style={styles.avatarWidgetRow} 
+              activeOpacity={0.7}
+              onPress={() => {
+                setAvatarMenuOpen(false);
+                navigation.navigate('Profile');
+              }}
+            >
               <View style={styles.avatarWidgetIconCircle}>
                 <Ionicons name="person" size={16} color="#F4C430" />
               </View>

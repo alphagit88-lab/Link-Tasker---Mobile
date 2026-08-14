@@ -5,6 +5,7 @@ export const ENDPOINTS = {
     },
     USER_PROFILE: {
         PROFILE: '/UserProfile/profile',
+        BASIC_PROFILE: '/UserProfile/basic-profile',
     },
     DASHBOARD: {
         STATS: '/Dashboard/stats',

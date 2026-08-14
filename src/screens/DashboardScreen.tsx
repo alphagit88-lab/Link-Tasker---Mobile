@@ -80,10 +80,11 @@ const StatCard: React.FC<{
 const QuickActionItem: React.FC<{
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
-}> = ({ icon, label }) => (
+  iconColor?: string;
+}> = ({ icon, label, iconColor = '#9CA3AF' }) => (
   <>
     <TouchableOpacity style={styles.quickActionRow} activeOpacity={0.7}>
-      <Ionicons name={icon} size={15} color="#9CA3AF" />
+      <Ionicons name={icon} size={15} color={iconColor} />
       <Text style={styles.quickActionText}>{label}</Text>
     </TouchableOpacity>
   </>
@@ -217,9 +218,9 @@ const DashboardScreen: React.FC = () => {
                 <Text style={styles.sectionLabel}>QUICK ACTIONS</Text>
                 <View>
                   <QuickActionItem icon="add-circle-outline" label="Post a New Job" />
-                  <QuickActionItem icon="briefcase-outline" label="View My Jobs" />
-                  <QuickActionItem icon="people-outline" label="Browse Workers" />
-                  <QuickActionItem icon="rocket-outline" label="Become a Worker" />
+                  <QuickActionItem icon="briefcase-outline" label="View My Jobs" iconColor="#F4C430" />
+                  <QuickActionItem icon="people-outline" label="Browse Workers" iconColor="#38BDF8" />
+                  <QuickActionItem icon="rocket-outline" label="Become a Worker" iconColor="#4ADE80" />
                 </View>
               </View>
             </View>
