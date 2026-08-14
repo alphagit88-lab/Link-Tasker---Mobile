@@ -6,99 +6,168 @@ import {
   StyleSheet,
   ScrollView,
   TextInput,
+  ImageBackground,
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../contexts/AuthContext';
 import Header from '../components/Header';
-import BottomNavBar from '../components/BottomNavBar';
+
+import { ENDPOINTS } from '../config/endpoints';
+import { api } from '../config/api';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 interface Category {
-  id: string;
-  label: string;
-  icon: keyof typeof Ionicons.glyphMap;
-  color: string;
+  id: number;
+  name: string;
+  img: string;
 }
 
 interface Job {
-  id: string;
+  id: number;
   title: string;
   category: string;
   date: string;
-  amount: string;
-  status: 'PENDING' | 'ACTIVE' | 'DONE';
+  budget: string;
+  status: string;
 }
 
-// ─── Static Data (replace with API later) ─────────────────────────────────────
-const CATEGORIES: Category[] = [
-  { id: '1', label: 'Home Services', icon: 'home-outline', color: '#F4C430' },
-  { id: '2', label: 'Beauty & Wellness', icon: 'flower-outline', color: '#22C55E' },
-  { id: '3', label: 'Automotive Services', icon: 'car-outline', color: '#EF4444' },
-  { id: '4', label: 'Technology & IT', icon: 'laptop-outline', color: '#3B82F6' },
-  { id: '5', label: 'Event & Party Services', icon: 'gift-outline', color: '#A855F7' },
-  { id: '6', label: 'Educational Services', icon: 'school-outline', color: '#F97316' },
-];
+interface DashboardStats {
+  totalJobs: number;
+  activeJobs: number;
+  completedJobs: number;
+  pendingJobs: number;
+}
 
-const RECENT_JOBS: Job[] = [
-  { id: '1', title: 'Build Company Portfolio', category: 'Technology & IT', date: '30 May', amount: '$5000.00', status: 'PENDING' },
-  { id: '2', title: 'Landscaping test task', category: 'Construction & Labour', date: '13 May', amount: '$50000.00', status: 'PENDING' },
-  { id: '3', title: 'dfdsf', category: 'Construction & Labour', date: '30 Apr', amount: '$50000.00', status: 'PENDING' },
-  { id: '4', title: 'drone testing', category: 'Event & Party Services', date: '30 Apr', amount: '$500.00', status: 'PENDING' },
-];
+// ─── Helpers ──────────────────────────────────────────────────────────────────
+const getCategoryIcon = (faClass: string): keyof typeof Ionicons.glyphMap => {
+  switch (faClass) {
+    case 'fa-home': return 'home-outline';
+    case 'fa-spa': return 'flower-outline';
+    case 'fa-car': return 'car-outline';
+    case 'fa-laptop-code': return 'laptop-outline';
+    case 'fa-calendar-check': return 'calendar-outline';
+    case 'fa-chalkboard-teacher': return 'school-outline';
+    default: return 'grid-outline';
+  }
+};
+
+const normalizeStatus = (status: string): string => {
+  switch (status.toLowerCase()) {
+    case 'paymentpending': return 'PAYMENT PENDING';
+    case 'pending': return 'PENDING';
+    case 'active': return 'ACTIVE';
+    case 'done':
+    case 'completed': return 'DONE';
+    case 'open': return 'OPEN';
+    case 'assigned': return 'ASSIGNED';
+    default: return status.toUpperCase();
+  }
+};
 
 // ─── Sub-components ────────────────────────────────────────────────────────────
-const StatCard: React.FC<{ value: number | string; label: string; valueColor?: string }> = ({
-  value, label, valueColor = '#FFFFFF',
-}) => (
+const StatCard: React.FC<{
+  value: number | string;
+  label: string;
+  valueColor?: string;
+}> = ({ value, label, valueColor = '#FFFFFF' }) => (
   <View style={styles.statCard}>
     <Text style={[styles.statValue, { color: valueColor }]}>{value}</Text>
     <Text style={styles.statLabel}>{label}</Text>
   </View>
 );
 
+const QuickActionItem: React.FC<{
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+}> = ({ icon, label }) => (
+  <>
+    <TouchableOpacity style={styles.quickActionRow} activeOpacity={0.7}>
+      <Ionicons name={icon} size={15} color="#9CA3AF" />
+      <Text style={styles.quickActionText}>{label}</Text>
+    </TouchableOpacity>
+  </>
+);
+
 const CategoryCard: React.FC<{ item: Category }> = ({ item }) => (
   <TouchableOpacity style={styles.categoryCard} activeOpacity={0.75}>
-    <View style={[styles.categoryIconBg, { backgroundColor: item.color + '20' }]}>
-      <Ionicons name={item.icon} size={24} color={item.color} />
+    <View style={styles.categoryIconBg}>
+      <Ionicons name={getCategoryIcon(item.img)} size={28} color="#F4C430" />
     </View>
-    <Text style={styles.categoryLabel}>{item.label}</Text>
+    <Text style={styles.categoryLabel}>{item.name}</Text>
   </TouchableOpacity>
 );
 
-const STATUS_COLORS: Record<string, string> = {
-  PENDING: '#F4C430',
-  ACTIVE: '#22C55E',
-  DONE: '#9CA3AF',
-};
+const JobCard: React.FC<{ job: Job }> = ({ job }) => {
+  const status = normalizeStatus(job.status);
+  const isPaymentPending = status === 'PAYMENT PENDING';
+  const isPending = status === 'PENDING';
 
-const JobCard: React.FC<{ job: Job }> = ({ job }) => (
-  <TouchableOpacity style={styles.jobCard} activeOpacity={0.8}>
-    <View style={styles.jobIcon}>
-      <Ionicons name="document-text-outline" size={20} color="#9CA3AF" />
-    </View>
-    <View style={styles.jobInfo}>
-      <Text style={styles.jobTitle} numberOfLines={1}>{job.title}</Text>
-      <Text style={styles.jobMeta}>{job.category} • {job.date}</Text>
-    </View>
-    <View style={styles.jobRight}>
-      <Text style={styles.jobAmount}>{job.amount}</Text>
-      <View style={[styles.statusBadge, { borderColor: STATUS_COLORS[job.status] }]}>
-        <Text style={[styles.statusText, { color: STATUS_COLORS[job.status] }]}>{job.status}</Text>
+  const badgeBg = isPaymentPending ? '#F4C430' : 'transparent';
+  const badgeBorder = isPending || isPaymentPending ? '#F4C430' : '#9CA3AF';
+  const badgeText = isPaymentPending ? '#000000' : isPending ? '#F4C430' : '#9CA3AF';
+
+  return (
+    <View style={styles.jobCard}>
+      <View style={styles.jobIcon}>
+        <Ionicons name="document-text-outline" size={18} color="#9CA3AF" />
+      </View>
+      <View style={styles.jobInfo}>
+        <Text style={styles.jobTitle} numberOfLines={1}>{job.title}</Text>
+        <Text style={styles.jobMeta}>{job.category} · {job.date}</Text>
+      </View>
+      <View style={styles.jobRight}>
+        <Text style={styles.jobAmount}>{job.budget}</Text>
+        <View style={[styles.statusBadge, { backgroundColor: badgeBg, borderColor: badgeBorder }]}>
+          <Text style={[styles.statusText, { color: badgeText }]}>{status}</Text>
+        </View>
       </View>
     </View>
-  </TouchableOpacity>
-);
+  );
+};
 
 // ─── Main Screen ───────────────────────────────────────────────────────────────
 const DashboardScreen: React.FC = () => {
-  const { user } = useAuth();
+  const { user, profiles } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
+  const [stats, setStats] = useState<DashboardStats | null>(null);
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [recentJobs, setRecentJobs] = useState<Job[]>([]);
 
+  React.useEffect(() => {
+    fetchDashboardData();
+  }, [profiles]);
+
+  const fetchDashboardData = async () => {
+    try {
+      const userProfileId = profiles && profiles.length > 0 ? profiles[0].id : null;
+
+      const [catRes, statsRes, jobsRes] = await Promise.all([
+        api.get<Category[]>(ENDPOINTS.DASHBOARD.POPULAR_CATEGORIES),
+        userProfileId
+          ? api.post<DashboardStats>(ENDPOINTS.DASHBOARD.STATS, { userProfileId })
+          : Promise.resolve(null),
+        userProfileId
+          ? api.post<Job[]>(ENDPOINTS.DASHBOARD.RECENT_JOBS, { userProfileId })
+          : Promise.resolve(null),
+      ]);
+
+      if (catRes.success && catRes.data) setCategories(catRes.data);
+      if (statsRes?.success && statsRes.data) setStats(statsRes.data);
+      if (jobsRes?.success && jobsRes.data) setRecentJobs(jobsRes.data);
+    } catch (error) {
+      console.error('Error fetching dashboard data:', error);
+    }
+  };
+
+  const initials = user?.name
+    ? user.name.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase()
+    : '?';
   const firstName = user?.name?.split(' ')[0] ?? 'User';
 
   return (
     <View style={styles.root}>
+      {/* Header sits on solid dark bg */}
       <Header showAvatar={true} />
 
       <ScrollView
@@ -106,75 +175,100 @@ const DashboardScreen: React.FC = () => {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
-        {/* ── Welcome Card ───────────────────────────────────────── */}
-        <View style={styles.welcomeCard}>
-          {/* Avatar + greeting */}
-          <View style={styles.welcomeTop}>
-            <View style={styles.welcomeAvatar}>
-              <Text style={styles.welcomeAvatarText}>
-                {user?.name ? user.name.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase() : '?'}
-              </Text>
+        {/* ImageBackground is INSIDE ScrollView — scrolls with content */}
+        <ImageBackground
+          source={require('../assets/bg6.png')}
+          style={styles.bgImage}
+          resizeMode="cover"
+        >
+          {/* Dark tint */}
+          <View style={styles.bgTint} />
+
+          {/* ── Main wrapper card ──────────────────────────────────── */}
+          <View style={styles.mainCard}>
+
+            {/* ── TOP wrapper: greeting + stats + quick actions ────── */}
+            <View style={styles.topWrapper}>
+              {/* Greeting row */}
+              <View style={styles.greetingRow}>
+                <View style={styles.greetingAvatar}>
+                  <Text style={styles.greetingAvatarText}>{initials}</Text>
+                </View>
+                <View style={styles.greetingTexts}>
+                  <Text style={styles.greetingName}>Hello, {firstName}.</Text>
+                </View>
+                <Text style={styles.greetingSubtitle}>What do you need done{'\n'}today?</Text>
+              </View>
+
+              {/* Stats 2×2 grid */}
+              <View style={styles.statsGrid}>
+                <View style={styles.statsRow}>
+                  <StatCard value={stats?.totalJobs ?? '-'} label="TOTAL JOBS" />
+                  <StatCard value={stats?.activeJobs ?? '-'} label="ACTIVE" valueColor="#F4C430" />
+                </View>
+                <View style={styles.statsRow}>
+                  <StatCard value={stats?.completedJobs ?? '-'} label="DONE" valueColor="#22C55E" />
+                  <StatCard value={stats?.pendingJobs ?? '-'} label="PENDING" />
+                </View>
+              </View>
+
+              {/* Quick Actions */}
+              <View style={styles.quickActionsSection}>
+                <Text style={styles.sectionLabel}>QUICK ACTIONS</Text>
+                <View>
+                  <QuickActionItem icon="add-circle-outline" label="Post a New Job" />
+                  <QuickActionItem icon="briefcase-outline" label="View My Jobs" />
+                  <QuickActionItem icon="people-outline" label="Browse Workers" />
+                  <QuickActionItem icon="rocket-outline" label="Become a Worker" />
+                </View>
+              </View>
             </View>
-            <View>
-              <Text style={styles.welcomeTitle}>Hello, {firstName}.</Text>
-              <Text style={styles.welcomeSubtitle}>What do you need done today?</Text>
+
+            {/* ── BOTTOM wrapper: launch + categories + jobs ────────── */}
+            <View style={styles.bottomWrapper}>
+              {/* Launch section */}
+              <View style={styles.launchSection}>
+                <Text style={styles.launchTitle}>Launch Your Request.</Text>
+                <Text style={styles.launchSubtitle}>Search a category or pick one below to get started</Text>
+
+                <View style={styles.searchBar}>
+                  <Ionicons name="search-outline" size={16} color="#6B7280" style={{ marginRight: 8 }} />
+                  <TextInput
+                    style={styles.searchInput}
+                    placeholder="Search task category..."
+                    placeholderTextColor="#6B7280"
+                    value={searchQuery}
+                    onChangeText={setSearchQuery}
+                  />
+                </View>
+
+                <TouchableOpacity style={styles.postJobBtn} activeOpacity={0.85}>
+                  <Text style={styles.postJobText}>Post a Job →</Text>
+                </TouchableOpacity>
+              </View>
+
+              {/* Categories */}
+              <Text style={styles.sectionLabel}>POPULAR CATEGORIES</Text>
+              <View style={styles.categoriesGrid}>
+                {categories.map((cat) => (
+                  <CategoryCard key={cat.id} item={cat} />
+                ))}
+              </View>
+
+              {/* Recent Jobs */}
+              <Text style={styles.sectionLabel}>RECENT JOBS</Text>
+              <View style={styles.jobsList}>
+                {recentJobs.length > 0 ? (
+                  recentJobs.map((job) => <JobCard key={job.id} job={job} />)
+                ) : (
+                  <Text style={styles.emptyText}>No recent jobs found.</Text>
+                )}
+              </View>
             </View>
+
           </View>
-
-          {/* Stats row */}
-          <View style={styles.statsRow}>
-            <StatCard value={7} label="TOTAL JOBS" />
-            <StatCard value={5} label="ACTIVE" valueColor="#F4C430" />
-            <StatCard value={2} label="DONE" valueColor="#22C55E" />
-            <StatCard value={1} label="PENDING" valueColor="#FB923C" />
-          </View>
-
-          {/* Quick Actions */}
-          <View style={styles.divider} />
-          <Text style={styles.sectionLabelSmall}>QUICK ACTIONS</Text>
-          <TouchableOpacity style={styles.quickActionBtn} activeOpacity={0.8}>
-            <Ionicons name="briefcase-outline" size={16} color="#9CA3AF" />
-            <Text style={styles.quickActionText}>View My Jobs</Text>
-          </TouchableOpacity>
-        </View>
-
-        {/* ── Launch Section ─────────────────────────────────────── */}
-        <Text style={styles.launchTitle}>Launch Your Request.</Text>
-        <Text style={styles.launchSubtitle}>Search a category or pick one below to get started</Text>
-
-        <View style={styles.searchBar}>
-          <Ionicons name="search-outline" size={16} color="#6B7280" style={{ marginRight: 8 }} />
-          <TextInput
-            style={styles.searchInput}
-            placeholder="Search task category..."
-            placeholderTextColor="#6B7280"
-            value={searchQuery}
-            onChangeText={setSearchQuery}
-          />
-        </View>
-
-        <TouchableOpacity style={styles.startJobBtn} activeOpacity={0.85}>
-          <Text style={styles.startJobText}>Start a Job</Text>
-          <Ionicons name="arrow-forward" size={18} color="#000" />
-        </TouchableOpacity>
-
-        {/* ── Categories ─────────────────────────────────────────── */}
-        <Text style={styles.sectionLabel}>POPULAR CATEGORIES</Text>
-        <View style={styles.categoriesGrid}>
-          {CATEGORIES.map((cat) => <CategoryCard key={cat.id} item={cat} />)}
-        </View>
-
-        {/* ── Recent Jobs ────────────────────────────────────────── */}
-        <Text style={styles.sectionLabel}>RECENT JOBS</Text>
-        <View style={styles.jobsList}>
-          {RECENT_JOBS.map((job) => <JobCard key={job.id} job={job} />)}
-        </View>
-
-        {/* Bottom spacing for fixed bottom nav */}
-        <View style={{ height: 72 }} />
+        </ImageBackground>
       </ScrollView>
-
-      <BottomNavBar activeRoute="Dashboard" />
     </View>
   );
 };
@@ -183,212 +277,255 @@ const DashboardScreen: React.FC = () => {
 const styles = StyleSheet.create({
   root: {
     flex: 1,
-    backgroundColor: '#0E0E0E',
   },
+
+  // Background image — inside ScrollView, stretches to content height
+  bgImage: {
+    // No flex — sizes to children naturally
+  },
+  bgTint: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(10,10,5,0.82)',
+  },
+
   scrollView: {
     flex: 1,
   },
   scrollContent: {
-    paddingHorizontal: 20,
-    paddingTop: 20,
   },
 
-  // Welcome Card
-  welcomeCard: {
-    backgroundColor: '#1B1B1C',
-    borderRadius: 12,
-    padding: 20,
+  mainCard: {
+    margin: 16,
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: '#080e06f6',
     borderWidth: 1,
-    borderColor: 'rgba(57,57,57,0.25)',
-    marginBottom: 28,
+    borderColor: '#ffffff1a',
   },
-  welcomeTop: {
+
+  topWrapper: {
+    backgroundColor: '#ebbd2d1a',
+    padding: 16,
+    borderTopLeftRadius: 14,
+    borderTopRightRadius: 14,
+  },
+
+  // ── Bottom wrapper: launch + categories + jobs ──────────────────
+  bottomWrapper: {
+    backgroundColor: '#ffffff1a',
+    padding: 16,
+    borderBottomLeftRadius: 14,
+    borderBottomRightRadius: 14,
+    borderWidth: 1,
+    borderTopWidth: 0,
+    borderColor: 'rgba(244,196,48,0.10)',
+  },
+
+  // Greeting
+  greetingRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 14,
-    marginBottom: 20,
+    gap: 10,
+    marginBottom: 16,
   },
-  welcomeAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+  greetingAvatar: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
     backgroundColor: '#F4C430',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  welcomeAvatarText: {
-    fontSize: 16,
+  greetingAvatarText: {
+    fontSize: 14,
     fontWeight: '800',
     color: '#131313',
   },
-  welcomeTitle: {
-    fontSize: 20,
+  greetingTexts: {
+    flex: 1,
+  },
+  greetingName: {
+    fontSize: 18,
     fontWeight: '700',
     color: '#FFFFFF',
     fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
   },
-  welcomeSubtitle: {
-    fontSize: 13,
+  greetingSubtitle: {
+    fontSize: 12,
     color: '#9CA3AF',
-    marginTop: 2,
+    textAlign: 'right',
+    lineHeight: 17,
+  },
+
+  // Stats
+  statsGrid: {
+    gap: 8,
+    marginBottom: 16,
   },
   statsRow: {
     flexDirection: 'row',
     gap: 8,
-    marginBottom: 16,
   },
   statCard: {
     flex: 1,
-    backgroundColor: '#242426',
+    backgroundColor: 'rgba(40,40,30,0.9)',
     borderRadius: 8,
-    padding: 12,
+    padding: 14,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
-    alignItems: 'flex-start',
+    borderColor: 'rgba(255,255,255,0.07)',
+    alignItems: 'center',
   },
   statValue: {
-    fontSize: 20,
+    fontSize: 24,
     fontWeight: '800',
     color: '#FFFFFF',
+    marginBottom: 4,
   },
   statLabel: {
     fontSize: 9,
     color: '#9CA3AF',
-    marginTop: 2,
     fontWeight: '600',
-    letterSpacing: 0.4,
+    letterSpacing: 0.5,
   },
-  divider: {
-    height: 1,
-    backgroundColor: 'rgba(57,57,57,0.3)',
-    marginBottom: 14,
+
+  // Quick Actions
+  quickActionsSection: {
+    marginTop: 10,
+    borderTopWidth: 1,
+    borderTopColor: 'rgba(255,255,255,0.06)',
+    paddingTop: 15,
   },
-  sectionLabelSmall: {
-    fontSize: 10,
-    color: '#9CA3AF',
-    fontWeight: '700',
-    letterSpacing: 1,
-    marginBottom: 10,
-  },
-  quickActionBtn: {
+  quickActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#242426',
-    borderRadius: 8,
-    paddingVertical: 12,
+    gap: 12,
+    paddingVertical: 13,
     paddingHorizontal: 14,
+    backgroundColor: '#ffffff08',
+    borderRadius: 10,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.05)',
+    borderColor: '#ffffff12',
+    marginBottom: 5,
   },
   quickActionText: {
     color: '#FFFFFF',
     fontSize: 14,
     fontWeight: '500',
   },
+  separator: {
+    height: 1,
+    backgroundColor: 'rgba(255,255,255,0.06)',
+    marginHorizontal: 14,
+  },
 
-  // Launch section
+  // Section label
+  sectionLabel: {
+    fontSize: 10,
+    color: '#9CA3AF',
+    fontWeight: '700',
+    letterSpacing: 1.2,
+    marginBottom: 10,
+    marginTop: 4,
+  },
+
+  // Launch
+  launchSection: {
+    marginBottom: 15,
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(255,255,255,0.06)',
+  },
   launchTitle: {
-    fontSize: 30,
+    fontSize: 28,
     fontWeight: '800',
     color: '#F4C430',
     fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
-    marginBottom: 6,
+    marginBottom: 4,
   },
   launchSubtitle: {
     fontSize: 13,
     color: '#9CA3AF',
-    marginBottom: 16,
+    marginBottom: 14,
   },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1B1B1C',
+    backgroundColor: 'rgba(40,40,30,0.9)',
     borderRadius: 40,
     paddingHorizontal: 16,
-    paddingVertical: 14,
+    paddingVertical: 13,
     borderWidth: 1,
-    borderColor: 'rgba(57,57,57,0.4)',
-    marginBottom: 12,
+    borderColor: 'rgba(80,80,60,0.6)',
+    marginBottom: 10,
   },
   searchInput: {
     flex: 1,
     color: '#FFFFFF',
     fontSize: 14,
   },
-  startJobBtn: {
+  postJobBtn: {
     backgroundColor: '#F4C430',
     borderRadius: 40,
-    paddingVertical: 16,
-    flexDirection: 'row',
+    paddingVertical: 15,
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 8,
-    marginBottom: 28,
+    marginBottom: 26,
   },
-  startJobText: {
+  postJobText: {
     color: '#000000',
     fontSize: 16,
     fontWeight: '700',
   },
 
-  // Categories
-  sectionLabel: {
-    fontSize: 10,
-    color: '#9CA3AF',
-    fontWeight: '700',
-    letterSpacing: 1,
-    marginBottom: 12,
-  },
+  // Categories — 2-column grid
   categoriesGrid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
     gap: 10,
-    marginBottom: 28,
+    marginBottom: 24,
   },
   categoryCard: {
-    width: '30%',
-    backgroundColor: '#1B1B1C',
+    width: '47.5%',
+    backgroundColor: 'rgba(28,28,20,0.92)',
     borderRadius: 10,
-    padding: 12,
+    padding: 20,
     alignItems: 'center',
     borderWidth: 1,
-    borderColor: 'rgba(57,57,57,0.3)',
-    gap: 8,
+    borderColor: 'rgba(57,57,57,0.4)',
+    gap: 10,
   },
   categoryIconBg: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     justifyContent: 'center',
     alignItems: 'center',
   },
   categoryLabel: {
     color: '#FFFFFF',
-    fontSize: 11,
+    fontSize: 13,
     fontWeight: '500',
     textAlign: 'center',
   },
 
   // Jobs
   jobsList: {
-    gap: 10,
+    gap: 8,
   },
   jobCard: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#1B1B1C',
+    backgroundColor: 'rgba(28,28,20,0.92)',
     borderRadius: 10,
     padding: 14,
     borderWidth: 1,
-    borderColor: 'rgba(57,57,57,0.3)',
+    borderColor: 'rgba(57,57,57,0.4)',
     gap: 12,
   },
   jobIcon: {
     width: 36,
     height: 36,
     borderRadius: 8,
-    backgroundColor: '#242426',
+    backgroundColor: 'rgba(50,50,38,0.9)',
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -403,27 +540,33 @@ const styles = StyleSheet.create({
   },
   jobMeta: {
     color: '#6B7280',
-    fontSize: 12,
+    fontSize: 11,
   },
   jobRight: {
     alignItems: 'flex-end',
     gap: 6,
   },
   jobAmount: {
-    color: '#FFFFFF',
+    color: '#F4C430',
     fontSize: 14,
     fontWeight: '700',
   },
   statusBadge: {
+    borderRadius: 20,
     borderWidth: 1,
-    borderRadius: 4,
-    paddingHorizontal: 6,
-    paddingVertical: 2,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
   },
   statusText: {
     fontSize: 9,
     fontWeight: '700',
-    letterSpacing: 0.5,
+    letterSpacing: 0.4,
+  },
+  emptyText: {
+    color: '#9CA3AF',
+    textAlign: 'center',
+    padding: 16,
+    fontSize: 13,
   },
 });
 

@@ -18,6 +18,7 @@ interface HeaderProps {
 
 const Header: React.FC<HeaderProps> = ({ showAvatar = false }) => {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
   const navigation = useNavigation<any>();
   const route = useRoute();
   const { user, logout } = useAuth();
@@ -34,15 +35,59 @@ const Header: React.FC<HeaderProps> = ({ showAvatar = false }) => {
         <Text style={styles.headerLogo}>LinkTasker</Text>
         <View style={styles.headerActions}>
           {showAvatar && (
-            <View style={styles.avatarCircle}>
+            <TouchableOpacity 
+              style={styles.avatarCircle} 
+              activeOpacity={0.7} 
+              onPress={() => setAvatarMenuOpen(true)}
+            >
               <Text style={styles.avatarText}>{initials}</Text>
-            </View>
+            </TouchableOpacity>
           )}
           <TouchableOpacity style={styles.headerRight} activeOpacity={0.7} onPress={() => setMenuOpen(true)}>
             <MenuIcon />
           </TouchableOpacity>
         </View>
       </View>
+
+      {/* Avatar Dropdown Modal */}
+      <Modal visible={avatarMenuOpen} transparent={true} animationType="fade">
+        <TouchableOpacity style={styles.avatarModalOverlay} activeOpacity={1} onPress={() => setAvatarMenuOpen(false)}>
+          <View style={styles.avatarWidgetContainer}>
+            
+            <TouchableOpacity style={styles.avatarWidgetRow} activeOpacity={0.7}>
+              <View style={styles.avatarWidgetIconCircle}>
+                <Ionicons name="person" size={16} color="#F4C430" />
+              </View>
+              <Text style={styles.avatarWidgetText}>Profile</Text>
+            </TouchableOpacity>
+            
+            <TouchableOpacity style={styles.avatarWidgetRow} activeOpacity={0.7}>
+              <View style={styles.avatarWidgetIconCircle}>
+                <Ionicons name="swap-horizontal" size={16} color="#F4C430" />
+              </View>
+              <Text style={styles.avatarWidgetText}>Switch Account</Text>
+            </TouchableOpacity>
+
+            <View style={styles.avatarWidgetDivider} />
+
+            <TouchableOpacity 
+              style={styles.avatarWidgetRow} 
+              activeOpacity={0.7}
+              onPress={async () => {
+                setAvatarMenuOpen(false);
+                await logout();
+                navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
+              }}
+            >
+              <View style={styles.avatarWidgetIconCircleRed}>
+                <Ionicons name="log-out-outline" size={18} color="#FF6B6B" />
+              </View>
+              <Text style={styles.avatarWidgetTextRed}>Sign Out</Text>
+            </TouchableOpacity>
+
+          </View>
+        </TouchableOpacity>
+      </Modal>
 
       <Modal visible={menuOpen} transparent={true} animationType="fade">
         <SafeAreaView style={styles.modalContainer}>
@@ -71,24 +116,23 @@ const Header: React.FC<HeaderProps> = ({ showAvatar = false }) => {
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.menuItem}>
-              <Text style={styles.menuItemText}>My Tasks</Text>
+              <Text style={styles.menuItemText}>My Jobs</Text>
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.menuItem}>
-              <Text style={styles.menuItemText}>Messages</Text>
+              <Text style={styles.menuItemText}>Browse Workers</Text>
             </TouchableOpacity>
 
             <TouchableOpacity style={styles.menuItem}>
               <Text style={styles.menuItemText}>My Profile</Text>
             </TouchableOpacity>
-
-            <TouchableOpacity style={styles.switchProfileBtn}>
-              <Text style={styles.switchProfileText}>Switch Profile</Text>
-            </TouchableOpacity>
           </View>
 
           {/* Footer (Sign In / Sign Out) */}
           <View style={styles.menuFooter}>
+            <TouchableOpacity style={styles.postJobBtn}>
+              <Text style={styles.postJobText}>+ Post a Job</Text>
+            </TouchableOpacity>
             {user ? (
               <TouchableOpacity
                 style={styles.signOutBtn}
@@ -256,6 +300,82 @@ const styles = StyleSheet.create({
   signOutText: {
     color: '#fb923c',
     fontSize: 16,
+    fontWeight: '600',
+  },
+  postJobBtn: {
+    backgroundColor: '#F4C430',
+    borderRadius: 50,
+    paddingVertical: 16,
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  postJobText: {
+    color: '#000000',
+    fontSize: 16,
+    fontWeight: '700',
+  },
+  
+  // Avatar Widget Styles
+  avatarModalOverlay: {
+    flex: 1,
+    backgroundColor: 'transparent',
+    paddingTop: 80, // Approximate height of header + padding
+    paddingRight: 24,
+    alignItems: 'flex-end',
+  },
+  avatarWidgetContainer: {
+    backgroundColor: '#0F100B', // Very dark olive background
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.05)',
+    width: 220,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.5,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  avatarWidgetRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 12,
+    gap: 12,
+  },
+  avatarWidgetIconCircle: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(244,196,48,0.3)',
+    backgroundColor: 'rgba(244,196,48,0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarWidgetText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  avatarWidgetDivider: {
+    height: 1,
+    backgroundColor: 'rgba(255,255,255,0.08)',
+    marginVertical: 8,
+  },
+  avatarWidgetIconCircleRed: {
+    width: 32,
+    height: 32,
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255,107,107,0.3)',
+    backgroundColor: 'rgba(255,107,107,0.1)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  avatarWidgetTextRed: {
+    color: '#FF6B6B',
+    fontSize: 15,
     fontWeight: '600',
   },
 });

@@ -10,6 +10,7 @@ import {
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
+import { useAuth } from '../contexts/AuthContext';
 import Header from '../components/Header';
 
 const themeColors = {
@@ -19,6 +20,7 @@ const themeColors = {
 
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
+  const { user } = useAuth();
 
   return (
     <View style={styles.container}>
@@ -57,9 +59,19 @@ const HomeScreen = () => {
             <Ionicons name="arrow-forward" size={18} color="#000000" style={{ marginLeft: 8 }} />
           </TouchableOpacity>
 
-          <TouchableOpacity style={styles.heroSecondaryBtn} activeOpacity={0.85}>
-            <Text style={styles.heroSecondaryBtnText}>Join Our Team</Text>
-          </TouchableOpacity>
+          {user ? (
+            <TouchableOpacity 
+              style={styles.heroSecondaryBtn} 
+              activeOpacity={0.85}
+              onPress={() => navigation.navigate('Dashboard')}
+            >
+              <Text style={styles.heroSecondaryBtnText}>Dashboard</Text>
+            </TouchableOpacity>
+          ) : (
+            <TouchableOpacity style={styles.heroSecondaryBtn} activeOpacity={0.85}>
+              <Text style={styles.heroSecondaryBtnText}>Join Our Team</Text>
+            </TouchableOpacity>
+          )}
 
           <View style={styles.trustBadgesRow}>
             <View style={styles.trustBadgeItem}>
@@ -278,9 +290,19 @@ const HomeScreen = () => {
         >
           <Text style={styles.bottomBarGoldText}>Post a Job</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={styles.bottomBarDark} activeOpacity={0.85}>
-          <Text style={styles.bottomBarDarkText}>Join Team</Text>
-        </TouchableOpacity>
+        {user ? (
+          <TouchableOpacity
+            style={styles.bottomBarDark}
+            onPress={() => navigation.navigate('Dashboard')}
+            activeOpacity={0.85}
+          >
+            <Text style={styles.bottomBarDarkText}>Dashboard</Text>
+          </TouchableOpacity>
+        ) : (
+          <TouchableOpacity style={styles.bottomBarDark} activeOpacity={0.85}>
+            <Text style={styles.bottomBarDarkText}>Join Team</Text>
+          </TouchableOpacity>
+        )}
       </View>
     </View>
   );
