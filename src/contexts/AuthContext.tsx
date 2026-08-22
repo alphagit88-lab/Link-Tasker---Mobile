@@ -31,6 +31,8 @@ export interface SignupData {
 interface AuthContextType {
   user: User | null;
   profiles: Profile[];
+  activeProfile: Profile | null;
+  setActiveProfile: (profile: Profile) => void;
   token: string | null;
   loading: boolean;
   login: (identifier: string, password: string, rememberMe?: boolean) => Promise<{ success: boolean; message?: string }>;
@@ -45,6 +47,7 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
   const [user, setUser] = useState<User | null>(null);
   const [profiles, setProfiles] = useState<Profile[]>([]);
+  const [activeProfile, setActiveProfile] = useState<Profile | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [rememberedPhone, setRememberedPhone] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -92,7 +95,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         setUser(JSON.parse(storedUser));
       }
       if (storedProfiles) {
-        setProfiles(JSON.parse(storedProfiles));
+        const parsed = JSON.parse(storedProfiles);
+        setProfiles(parsed);
+        // Default active profile to first (provider) on app load
+        if (parsed.length > 0) setActiveProfile(parsed[0]);
       }
       if (storedPhone) {
         setRememberedPhone(storedPhone);
@@ -126,6 +132,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         if (userProfiles) {
           await AsyncStorage.setItem('profiles', JSON.stringify(userProfiles));
           setProfiles(userProfiles);
+          // Default active profile to first (provider) on login
+          if (userProfiles.length > 0) setActiveProfile(userProfiles[0]);
         }
 
         if (rememberMe) {
@@ -170,6 +178,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setToken(null);
       setUser(null);
       setProfiles([]);
+      setActiveProfile(null);
     } catch (error) {
       console.error('Error logging out:', error);
     }
@@ -180,6 +189,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       value={{
         user,
         profiles,
+        activeProfile,
+        setActiveProfile,
         token,
         loading,
         login,

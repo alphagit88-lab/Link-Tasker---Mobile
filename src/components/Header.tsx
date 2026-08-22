@@ -19,15 +19,24 @@ interface HeaderProps {
 const Header: React.FC<HeaderProps> = ({ showAvatar = false }) => {
   const [menuOpen, setMenuOpen] = useState(false);
   const [avatarMenuOpen, setAvatarMenuOpen] = useState(false);
+  const [switchProfileOpen, setSwitchProfileOpen] = useState(false);
+  const [switchProfileTab, setSwitchProfileTab] = useState<'provider' | 'worker'>('provider');
   const navigation = useNavigation<any>();
   const route = useRoute();
-  const { user, logout } = useAuth();
+  const { user, profiles, activeProfile, setActiveProfile, logout } = useAuth();
 
   const isHomeActive = route.name === 'Home';
 
   const initials = user?.name
     ? user.name.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase()
     : '?';
+
+  // First profile is provider, rest are workers
+  const providerProfile = profiles?.[0] || null;
+  const workerProfiles = profiles?.slice(1) || [];
+  const isWorkerActive = activeProfile && profiles.indexOf(activeProfile) > 0;
+
+  const getProfileInitial = (name: string) => name ? name[0].toUpperCase() : '?';
 
   return (
     <>
@@ -68,7 +77,15 @@ const Header: React.FC<HeaderProps> = ({ showAvatar = false }) => {
               <Text style={styles.avatarWidgetText}>Profile</Text>
             </TouchableOpacity>
             
-            <TouchableOpacity style={styles.avatarWidgetRow} activeOpacity={0.7}>
+            <TouchableOpacity
+              style={styles.avatarWidgetRow}
+              activeOpacity={0.7}
+              onPress={() => {
+                setAvatarMenuOpen(false);
+                setSwitchProfileTab('provider');
+                setSwitchProfileOpen(true);
+              }}
+            >
               <View style={styles.avatarWidgetIconCircle}>
                 <Ionicons name="swap-horizontal" size={16} color="#F4C430" />
               </View>
@@ -94,6 +111,159 @@ const Header: React.FC<HeaderProps> = ({ showAvatar = false }) => {
 
           </View>
         </TouchableOpacity>
+      </Modal>
+
+      {/* ── Switch Profile Modal ───────────── */}
+      <Modal visible={switchProfileOpen} transparent={true} animationType="fade">
+        <View style={styles.switchModalOverlay}>
+          <View style={styles.switchModalCard}>
+
+            {/* Close Button */}
+            <TouchableOpacity style={styles.switchModalClose} onPress={() => setSwitchProfileOpen(false)}>
+              <Text style={styles.switchModalCloseText}>×</Text>
+            </TouchableOpacity>
+
+            {/* Title */}
+            <Text style={styles.switchModalTitle}>Switch Profile</Text>
+            <Text style={styles.switchModalSubtitle}>Choose the profile you want to continue with</Text>
+
+            {/* Tab Switcher */}
+            <View style={styles.switchTabRow}>
+              <TouchableOpacity
+                style={[styles.switchTab, switchProfileTab === 'provider' && styles.switchTabActive]}
+                activeOpacity={0.8}
+                onPress={() => setSwitchProfileTab('provider')}
+              >
+                <Ionicons
+                  name="person"
+                  size={14}
+                  color={switchProfileTab === 'provider' ? '#131313' : '#9CA3AF'}
+                  style={{ marginRight: 5 }}
+                />
+                <Text style={[styles.switchTabText, switchProfileTab === 'provider' && styles.switchTabTextActive]}>
+                  Provider
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[styles.switchTab, switchProfileTab === 'worker' && styles.switchTabActive]}
+                activeOpacity={0.8}
+                onPress={() => setSwitchProfileTab('worker')}
+              >
+                <Ionicons
+                  name="happy-outline"
+                  size={14}
+                  color={switchProfileTab === 'worker' ? '#131313' : '#9CA3AF'}
+                  style={{ marginRight: 3 }}
+                />
+                <Ionicons
+                  name="construct-outline"
+                  size={13}
+                  color={switchProfileTab === 'worker' ? '#131313' : '#9CA3AF'}
+                  style={{ marginRight: 5 }}
+                />
+                <Text style={[styles.switchTabText, switchProfileTab === 'worker' && styles.switchTabTextActive]}>
+                  Worker
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Profile List */}
+            <View style={styles.switchProfileList}>
+              {switchProfileTab === 'provider' ? (
+                // Provider profiles (first profile)
+                providerProfile ? (
+                  <TouchableOpacity
+                    style={[styles.switchProfileItem, styles.switchProfileItemActive]}
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      setActiveProfile(providerProfile);
+                      setSwitchProfileOpen(false);
+                      navigation.navigate('Dashboard');
+                    }}
+                  >
+                    <View style={styles.switchProfileAvatar}>
+                      <Text style={styles.switchProfileAvatarText}>
+                        {getProfileInitial(providerProfile.profileName)}
+                      </Text>
+                    </View>
+                    <View style={styles.switchProfileInfo}>
+                      <Text style={styles.switchProfileName}>{providerProfile.profileName}</Text>
+                      <Text style={styles.switchProfileRole}>ACTIVE PROVIDER</Text>
+                    </View>
+                    {activeProfile?.id === providerProfile.id ? (
+                      <View style={styles.switchProfileActiveBadge}>
+                        <Text style={styles.switchProfileActiveBadgeText}>Active</Text>
+                      </View>
+                    ) : (
+                      <Ionicons name="arrow-forward" size={18} color="#9CA3AF" />
+                    )}
+                  </TouchableOpacity>
+                ) : (
+                  <Text style={styles.switchEmptyText}>No provider profile found.</Text>
+                )
+              ) : (
+                // Worker profiles (remaining profiles)
+                workerProfiles.length > 0 ? (
+                  workerProfiles.map((wp) => (
+                    <TouchableOpacity
+                      key={wp.id}
+                      style={[styles.switchProfileItem, activeProfile?.id === wp.id && styles.switchProfileItemActive]}
+                      activeOpacity={0.8}
+                      onPress={() => {
+                        setActiveProfile(wp);
+                        setSwitchProfileOpen(false);
+                        navigation.navigate('Dashboard');
+                      }}
+                    >
+                      <View style={styles.switchProfileAvatar}>
+                        <Text style={styles.switchProfileAvatarText}>
+                          {getProfileInitial(wp.profileName)}
+                        </Text>
+                      </View>
+                      <View style={styles.switchProfileInfo}>
+                        <Text style={styles.switchProfileName}>{wp.profileName}</Text>
+                        <Text style={styles.switchProfileRole}>WORKER PROFILE</Text>
+                      </View>
+                      {activeProfile?.id === wp.id ? (
+                        <View style={styles.switchProfileActiveBadge}>
+                          <Text style={styles.switchProfileActiveBadgeText}>Active</Text>
+                        </View>
+                      ) : (
+                        <Ionicons name="arrow-forward" size={18} color="#9CA3AF" />
+                      )}
+                    </TouchableOpacity>
+                  ))
+                ) : (
+                  <Text style={styles.switchEmptyText}>No worker profiles found.</Text>
+                )
+              )}
+            </View>
+
+            {/* Footer Buttons */}
+            <TouchableOpacity
+              style={styles.switchCancelBtn}
+              activeOpacity={0.8}
+              onPress={() => setSwitchProfileOpen(false)}
+            >
+              <Text style={styles.switchCancelText}>Cancel</Text>
+            </TouchableOpacity>
+
+            {switchProfileTab === 'worker' && (
+              <TouchableOpacity
+                style={styles.switchCreateWorkerBtn}
+                activeOpacity={0.8}
+                onPress={() => {
+                  setSwitchProfileOpen(false);
+                  navigation.navigate('Signup');
+                }}
+              >
+                <Text style={styles.switchCreateWorkerText}>+ Create Worker Profile</Text>
+              </TouchableOpacity>
+            )}
+
+          </View>
+        </View>
       </Modal>
 
       <Modal visible={menuOpen} transparent={true} animationType="fade">
@@ -326,12 +496,12 @@ const styles = StyleSheet.create({
   avatarModalOverlay: {
     flex: 1,
     backgroundColor: 'transparent',
-    paddingTop: 80, // Approximate height of header + padding
+    paddingTop: 80,
     paddingRight: 24,
     alignItems: 'flex-end',
   },
   avatarWidgetContainer: {
-    backgroundColor: '#0F100B', // Very dark olive background
+    backgroundColor: '#0F100B',
     borderRadius: 16,
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.05)',
@@ -385,7 +555,181 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
   },
+
+  // ── Switch Profile Modal Styles ───────────────────────
+  switchModalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.75)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+  },
+  switchModalCard: {
+    backgroundColor: '#141510',
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.07)',
+    width: '100%',
+    paddingHorizontal: 24,
+    paddingTop: 32,
+    paddingBottom: 24,
+    position: 'relative',
+  },
+  switchModalClose: {
+    position: 'absolute',
+    top: 14,
+    right: 14,
+    width: 30,
+    height: 30,
+    borderRadius: 15,
+    backgroundColor: '#2A2A20',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  switchModalCloseText: {
+    color: '#FFFFFF',
+    fontSize: 20,
+    lineHeight: 22,
+    fontWeight: '300',
+  },
+  switchModalTitle: {
+    color: '#FFFFFF',
+    fontSize: 20,
+    fontWeight: '800',
+    textAlign: 'center',
+    marginBottom: 6,
+  },
+  switchModalSubtitle: {
+    color: '#9CA3AF',
+    fontSize: 13,
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+
+  // Tabs
+  switchTabRow: {
+    flexDirection: 'row',
+    backgroundColor: '#1E1E17',
+    borderRadius: 12,
+    padding: 4,
+    marginBottom: 20,
+    gap: 4,
+  },
+  switchTab: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingVertical: 10,
+    borderRadius: 10,
+  },
+  switchTabActive: {
+    backgroundColor: '#F4C430',
+  },
+  switchTabText: {
+    color: '#9CA3AF',
+    fontSize: 14,
+    fontWeight: '600',
+  },
+  switchTabTextActive: {
+    color: '#131313',
+  },
+
+  // Profile List
+  switchProfileList: {
+    marginBottom: 16,
+    gap: 10,
+  },
+  switchProfileItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#1E1E17',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
+    paddingVertical: 14,
+    paddingHorizontal: 14,
+    gap: 12,
+  },
+  switchProfileItemActive: {
+    borderColor: 'rgba(244,196,48,0.35)',
+    backgroundColor: 'rgba(244,196,48,0.06)',
+  },
+  switchProfileAvatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: '#F4C430',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  switchProfileAvatarText: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#131313',
+  },
+  switchProfileInfo: {
+    flex: 1,
+  },
+  switchProfileName: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '700',
+    marginBottom: 2,
+  },
+  switchProfileRole: {
+    color: '#9CA3AF',
+    fontSize: 11,
+    fontWeight: '600',
+    letterSpacing: 0.5,
+  },
+  switchProfileActiveBadge: {
+    backgroundColor: 'rgba(244,196,48,0.15)',
+    borderWidth: 1,
+    borderColor: 'rgba(244,196,48,0.4)',
+    borderRadius: 20,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  switchProfileActiveBadgeText: {
+    color: '#F4C430',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+  switchEmptyText: {
+    color: '#6B7280',
+    fontSize: 13,
+    textAlign: 'center',
+    paddingVertical: 20,
+    fontStyle: 'italic',
+  },
+
+  // Footer Buttons
+  switchCancelBtn: {
+    paddingVertical: 14,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: 'rgba(255,255,255,0.03)',
+    alignItems: 'center',
+    marginBottom: 10,
+  },
+  switchCancelText: {
+    color: '#D1D5DB',
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  switchCreateWorkerBtn: {
+    paddingVertical: 14,
+    borderRadius: 12,
+    backgroundColor: '#F4C430',
+    alignItems: 'center',
+  },
+  switchCreateWorkerText: {
+    color: '#131313',
+    fontSize: 15,
+    fontWeight: '700',
+  },
 });
 
 export default Header;
-

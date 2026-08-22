@@ -4,10 +4,11 @@ import { DeviceEventEmitter } from 'react-native';
 // Update this to match your backend URL
 // For Android emulator, use 10.0.2.2 instead of localhost
 // For physical device, use your computer's IP address
-const BASE_URL = `http://20.169.84.161:8033`;
+const BASE_URL = `https://api.taskerbuddy.com`;
 const API_URL = `${BASE_URL}/api`;
 //http://192.168.8.120:5000
 //http://20.169.84.161:8033
+//https://api.taskerbuddy.com
 
 export interface ApiResponse<T> {
   success: boolean;

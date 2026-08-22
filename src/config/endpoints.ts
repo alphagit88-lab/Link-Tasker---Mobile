@@ -3,13 +3,22 @@ export const ENDPOINTS = {
         LOGIN: '/User/login',
         FORGOT_PASSWORD: '/User/forgot-password',
     },
+    USER: {
+        USER_TYPES: '/User/user-types',
+    },
     USER_PROFILE: {
         PROFILE: '/UserProfile/profile',
         BASIC_PROFILE: '/UserProfile/basic-profile',
+        CREATE_TASKER_PROFILE: '/UserProfile/create-tasker-profile',
+    },
+    TASK: {
+        EXPERIENCE_LEVELS: '/Task/experience-levels',
+        BY_CATEGORY: '/Task/by-category',
     },
     DASHBOARD: {
         STATS: '/Dashboard/stats',
         POPULAR_CATEGORIES: '/Dashboard/popular-categories',
+        CATEGORIES: '/Dashboard/categories',
         RECENT_JOBS: '/Dashboard/recent-jobs',
         TASKS: '/Dashboard/tasks',
     }

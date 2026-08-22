@@ -129,19 +129,22 @@ const JobCard: React.FC<{ job: Job }> = ({ job }) => {
 
 // ─── Main Screen ───────────────────────────────────────────────────────────────
 const DashboardScreen: React.FC = () => {
-  const { user, profiles } = useAuth();
+  const { user, profiles, activeProfile } = useAuth();
   const [searchQuery, setSearchQuery] = useState('');
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [recentJobs, setRecentJobs] = useState<Job[]>([]);
 
+  // Determine if active profile is a worker (not the first/provider profile)
+  const isWorker = activeProfile ? profiles.findIndex(p => p.id === activeProfile.id) > 0 : false;
+
   React.useEffect(() => {
     fetchDashboardData();
-  }, [profiles]);
+  }, [activeProfile]);
 
   const fetchDashboardData = async () => {
     try {
-      const userProfileId = profiles && profiles.length > 0 ? profiles[0].id : null;
+      const userProfileId = activeProfile?.id ?? (profiles && profiles.length > 0 ? profiles[0].id : null);
 
       const [catRes, statsRes, jobsRes] = await Promise.all([
         api.get<Category[]>(ENDPOINTS.DASHBOARD.POPULAR_CATEGORIES),
@@ -217,10 +220,18 @@ const DashboardScreen: React.FC = () => {
               <View style={styles.quickActionsSection}>
                 <Text style={styles.sectionLabel}>QUICK ACTIONS</Text>
                 <View>
-                  <QuickActionItem icon="add-circle-outline" label="Post a New Job" />
-                  <QuickActionItem icon="briefcase-outline" label="View My Jobs" iconColor="#F4C430" />
-                  <QuickActionItem icon="people-outline" label="Browse Workers" iconColor="#38BDF8" />
-                  <QuickActionItem icon="rocket-outline" label="Become a Worker" iconColor="#4ADE80" />
+                  {isWorker ? (
+                    // Worker only sees View My Jobs
+                    <QuickActionItem icon="briefcase-outline" label="View My Jobs" iconColor="#F4C430" />
+                  ) : (
+                    // Provider sees full set
+                    <>
+                      <QuickActionItem icon="add-circle-outline" label="Post a New Job" />
+                      <QuickActionItem icon="briefcase-outline" label="View My Jobs" iconColor="#F4C430" />
+                      <QuickActionItem icon="people-outline" label="Browse Workers" iconColor="#38BDF8" />
+                      <QuickActionItem icon="rocket-outline" label="Become a Worker" iconColor="#4ADE80" />
+                    </>
+                  )}
                 </View>
               </View>
             </View>
