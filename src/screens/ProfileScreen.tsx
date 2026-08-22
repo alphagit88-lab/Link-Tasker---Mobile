@@ -71,7 +71,7 @@ const ProfileScreen = () => {
         setFetchingSuggestions(true);
         const res = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(editLocation)}&format=json&addressdetails=1&limit=5`, {
           headers: {
-            'User-Agent': 'LinkTaskerApp/1.0'
+            'User-Agent': 'TaskerBuddyApp/1.0'
           }
         });
         const data = await res.json();
@@ -763,3 +763,4 @@ const styles = StyleSheet.create({
 });
 
 export default ProfileScreen;
+

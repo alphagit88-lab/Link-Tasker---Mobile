@@ -32,7 +32,7 @@ const Header: React.FC<HeaderProps> = ({ showAvatar = false }) => {
   return (
     <>
       <View style={styles.header}>
-        <Text style={styles.headerLogo}>LinkTasker</Text>
+        <Text style={styles.headerLogo}>TaskerBuddy</Text>
         <View style={styles.headerActions}>
           {showAvatar && (
             <TouchableOpacity 
@@ -100,7 +100,7 @@ const Header: React.FC<HeaderProps> = ({ showAvatar = false }) => {
         <SafeAreaView style={styles.modalContainer}>
           {/* Modal Header */}
           <View style={[styles.header, styles.modalHeader]}>
-            <Text style={styles.headerLogo}>LinkTasker</Text>
+            <Text style={styles.headerLogo}>TaskerBuddy</Text>
             <TouchableOpacity
               style={styles.closeButton}
               activeOpacity={0.7}
@@ -388,3 +388,4 @@ const styles = StyleSheet.create({
 });
 
 export default Header;
+

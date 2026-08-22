@@ -1,5 +1,5 @@
 {
-  "name": "linktasker-mobile",
+  "name": "TaskerBuddy-mobile",
   "version": "1.0.0",
   "main": "index.tsx",
   "scripts": {
@@ -40,3 +40,4 @@
   },
   "private": true
 }
+

@@ -190,7 +190,7 @@ const HomeScreen = () => {
             <View style={styles.qualityCardIconWrap}>
               <Ionicons name="chatbox-outline" size={22} color={themeColors.primary} />
             </View>
-            <Text style={styles.qualityCardTitle}>LinkTasker</Text>
+            <Text style={styles.qualityCardTitle}>TaskerBuddy</Text>
             <Text style={styles.qualityCardDesc}>
               Post any task and receive competitive offers from skilled professionals in minutes.
             </Text>
@@ -488,3 +488,4 @@ const styles = StyleSheet.create({
 });
 
 export default HomeScreen;
+

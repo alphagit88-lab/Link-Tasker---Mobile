@@ -76,7 +76,7 @@ const LoginScreen: React.FC = () => {
       >
         <View style={styles.card}>
           <Text style={styles.title}>Welcome back</Text>
-          <Text style={styles.subtitle}>Sign in to your LinkTasker account</Text>
+          <Text style={styles.subtitle}>Sign in to your TaskerBuddy account</Text>
 
           {/* Username Field */}
           <View style={styles.inputContainer}>
@@ -371,3 +371,4 @@ const styles = StyleSheet.create({
 });
 
 export default LoginScreen;
+

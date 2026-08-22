@@ -1,29 +1,29 @@
 {
   "expo": {
-    "name": "Link Tasker",
-    "slug": "linktasker-mobile",
+    "name": "Tasker Buddy",
+    "slug": "TaskerBuddy-mobile",
     "version": "1.0.1",
     "orientation": "portrait",
-    "icon": "./src/assets/images/logo.png",
+    "icon": "./src/assets/images/logo.jpg",
     "userInterfaceStyle": "light",
     "assetBundlePatterns": [
       "**/*"
     ],
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "com.linktasker.mobile"
+      "bundleIdentifier": "com.TaskerBuddy.mobile"
     },
     "android": {
       "adaptiveIcon": {
-        "foregroundImage": "./src/assets/images/logo.png",
+        "foregroundImage": "./src/assets/images/logo.jpg",
         "backgroundColor": "#E6FBBF"
       },
-      "package": "com.linktasker.mobile",
+      "package": "com.TaskerBuddy.mobile",
       "googleServicesFile": "./google-services.json",
       "usesCleartextTraffic": true
     },
     "web": {
-      "favicon": "./src/assets/images/logo.png"
+      "favicon": "./src/assets/images/logo.jpg"
     },
     "plugins": [
       "@react-native-firebase/app",

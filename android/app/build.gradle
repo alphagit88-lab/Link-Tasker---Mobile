@@ -83,9 +83,9 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace 'com.linktasker.mobile'
+    namespace 'com.TaskerBuddy.mobile'
     defaultConfig {
-        applicationId 'com.linktasker.mobile'
+        applicationId 'com.TaskerBuddy.mobile'
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
         versionCode 1
