@@ -34,7 +34,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderRadius: 8,
     padding: 5,
-    marginTop: 5,
+    marginVertical: 15,
   },
   errorContainer: {
     backgroundColor: 'rgba(255, 107, 107, 0.1)',

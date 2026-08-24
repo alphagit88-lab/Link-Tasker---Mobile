@@ -52,7 +52,7 @@ const HomeScreen = () => {
 
           <TouchableOpacity
             style={styles.heroPrimaryBtn}
-            onPress={() => navigation.navigate('Login')}
+            onPress={() => navigation.navigate('Login', { fromPostJob: true as never })}
             activeOpacity={0.85}
           >
             <Text style={styles.heroPrimaryBtnText}>Post a Job</Text>
@@ -60,15 +60,15 @@ const HomeScreen = () => {
           </TouchableOpacity>
 
           {user ? (
-            <TouchableOpacity 
-              style={styles.heroSecondaryBtn} 
+            <TouchableOpacity
+              style={styles.heroSecondaryBtn}
               activeOpacity={0.85}
               onPress={() => navigation.navigate('Dashboard')}
             >
               <Text style={styles.heroSecondaryBtnText}>Dashboard</Text>
             </TouchableOpacity>
           ) : (
-            <TouchableOpacity style={styles.heroSecondaryBtn} activeOpacity={0.85}>
+            <TouchableOpacity style={styles.heroSecondaryBtn} activeOpacity={0.85} onPress={() => navigation.navigate('Signup')}>
               <Text style={styles.heroSecondaryBtnText}>Join Our Team</Text>
             </TouchableOpacity>
           )}
@@ -285,7 +285,7 @@ const HomeScreen = () => {
       <View style={styles.bottomBar}>
         <TouchableOpacity
           style={styles.bottomBarGold}
-          onPress={() => navigation.navigate('Login')}
+          onPress={() => navigation.navigate('Login', { fromPostJob: true as never })}
           activeOpacity={0.85}
         >
           <Text style={styles.bottomBarGoldText}>Post a Job</Text>
@@ -299,7 +299,7 @@ const HomeScreen = () => {
             <Text style={styles.bottomBarDarkText}>Dashboard</Text>
           </TouchableOpacity>
         ) : (
-          <TouchableOpacity style={styles.bottomBarDark} activeOpacity={0.85}>
+          <TouchableOpacity style={styles.bottomBarDark} activeOpacity={0.85} onPress={() => navigation.navigate('Signup')}>
             <Text style={styles.bottomBarDarkText}>Join Team</Text>
           </TouchableOpacity>
         )}

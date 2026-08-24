@@ -4,6 +4,7 @@ import { DeviceEventEmitter } from 'react-native';
 import { api } from '../config/api';
 import { ENDPOINTS } from '../config/endpoints';
 import { requestUserPermission, getFcmToken, updatePushToken, registerAppWithFCM } from '../utils/fcmNotifications';
+import { navigate } from '../navigation/navigationRef';
 
 export interface Profile {
   id: number;
@@ -35,9 +36,10 @@ interface AuthContextType {
   setActiveProfile: (profile: Profile) => void;
   token: string | null;
   loading: boolean;
-  login: (identifier: string, password: string, rememberMe?: boolean) => Promise<{ success: boolean; message?: string }>;
+  login: (identifier: string, password: string, rememberMe?: boolean) => Promise<{ success: boolean; message?: string; profiles?: Profile[]; user?: User }>;
   forgotPassword: (email: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => Promise<void>;
+  refreshProfiles: () => Promise<Profile[]>;
   isAuthenticated: boolean;
   rememberedPhone: string | null;
 }
@@ -63,6 +65,15 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       authErrorSubscription.remove();
     };
   }, []);
+
+  // Flush all auth data from storage whenever user session ends
+  useEffect(() => {
+    if (!loading && !token) {
+      AsyncStorage.multiRemove(['token', 'user', 'profiles']).catch(e =>
+        console.error('Error flushing auth storage:', e)
+      );
+    }
+  }, [token, loading]);
 
   // Sync FCM Push Token whenever user is authenticated
   useEffect(() => {
@@ -90,8 +101,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       const storedProfiles = await AsyncStorage.getItem('profiles');
       const storedPhone = await AsyncStorage.getItem('rememberedPhone');
 
-      if (storedToken && storedUser) {
+      if (storedToken) {
         setToken(storedToken);
+      }
+      if (storedUser) {
         setUser(JSON.parse(storedUser));
       }
       if (storedProfiles) {
@@ -144,7 +157,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
           setRememberedPhone(null);
         }
 
-        return { success: true };
+        return { success: true, profiles: userProfiles, user };
       } else {
         return { success: false, message: response.message || 'Login failed' };
       }
@@ -172,6 +185,21 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
+  const refreshProfiles = async (): Promise<Profile[]> => {
+    try {
+      const response = await api.get<Profile[]>(ENDPOINTS.USER_PROFILE.GET_ALL);
+      if (response.success && response.data) {
+        const updatedProfiles = response.data;
+        await AsyncStorage.setItem('profiles', JSON.stringify(updatedProfiles));
+        setProfiles(updatedProfiles);
+        return updatedProfiles;
+      }
+    } catch (error) {
+      console.error('Error refreshing profiles:', error);
+    }
+    return profiles;
+  };
+
   const logout = async () => {
     try {
       await AsyncStorage.multiRemove(['token', 'user', 'profiles']);
@@ -179,6 +207,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
       setUser(null);
       setProfiles([]);
       setActiveProfile(null);
+      navigate('Login');
     } catch (error) {
       console.error('Error logging out:', error);
     }
@@ -196,7 +225,8 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         login,
         forgotPassword,
         logout,
-        isAuthenticated: !!token && !!user,
+        refreshProfiles,
+        isAuthenticated: !!token,
         rememberedPhone,
       }}
     >

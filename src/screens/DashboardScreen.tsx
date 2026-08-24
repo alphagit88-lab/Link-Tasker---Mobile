@@ -10,6 +10,7 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../contexts/AuthContext';
 import Header from '../components/Header';
 
@@ -42,13 +43,13 @@ interface DashboardStats {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const getCategoryIcon = (faClass: string): keyof typeof Ionicons.glyphMap => {
   switch (faClass) {
-    case 'fa-home': return 'home-outline';
-    case 'fa-spa': return 'flower-outline';
-    case 'fa-car': return 'car-outline';
-    case 'fa-laptop-code': return 'laptop-outline';
-    case 'fa-calendar-check': return 'calendar-outline';
-    case 'fa-chalkboard-teacher': return 'school-outline';
-    default: return 'grid-outline';
+    case 'fa-home': return 'home';
+    case 'fa-spa': return 'flower';
+    case 'fa-car': return 'car';
+    case 'fa-laptop-code': return 'laptop';
+    case 'fa-calendar-check': return 'calendar';
+    case 'fa-chalkboard-teacher': return 'easel';
+    default: return 'grid';
   }
 };
 
@@ -93,7 +94,7 @@ const QuickActionItem: React.FC<{
 const CategoryCard: React.FC<{ item: Category }> = ({ item }) => (
   <TouchableOpacity style={styles.categoryCard} activeOpacity={0.75}>
     <View style={styles.categoryIconBg}>
-      <Ionicons name={getCategoryIcon(item.img)} size={28} color="#F4C430" />
+      <Ionicons name={getCategoryIcon(item.img)} size={35} color="#FFFFFF" />
     </View>
     <Text style={styles.categoryLabel}>{item.name}</Text>
   </TouchableOpacity>
@@ -135,8 +136,7 @@ const DashboardScreen: React.FC = () => {
   const [categories, setCategories] = useState<Category[]>([]);
   const [recentJobs, setRecentJobs] = useState<Job[]>([]);
 
-  // Determine if active profile is a worker (not the first/provider profile)
-  const isWorker = activeProfile ? profiles.findIndex(p => p.id === activeProfile.id) > 0 : false;
+  const isWorker = activeProfile?.profileCategory?.toLowerCase() === 'tasker';
 
   React.useEffect(() => {
     fetchDashboardData();
@@ -207,12 +207,12 @@ const DashboardScreen: React.FC = () => {
               {/* Stats 2×2 grid */}
               <View style={styles.statsGrid}>
                 <View style={styles.statsRow}>
-                  <StatCard value={stats?.totalJobs ?? '-'} label="TOTAL JOBS" />
-                  <StatCard value={stats?.activeJobs ?? '-'} label="ACTIVE" valueColor="#F4C430" />
+                  <StatCard value={stats?.totalJobs ?? 0} label="TOTAL JOBS" />
+                  <StatCard value={stats?.activeJobs ?? 0} label="ACTIVE" valueColor="#F4C430" />
                 </View>
                 <View style={styles.statsRow}>
-                  <StatCard value={stats?.completedJobs ?? '-'} label="DONE" valueColor="#22C55E" />
-                  <StatCard value={stats?.pendingJobs ?? '-'} label="PENDING" />
+                  <StatCard value={stats?.completedJobs ?? 0} label="DONE" valueColor="#22C55E" />
+                  <StatCard value={stats?.pendingJobs ?? 0} label="PENDING" />
                 </View>
               </View>
 
@@ -221,10 +221,10 @@ const DashboardScreen: React.FC = () => {
                 <Text style={styles.sectionLabel}>QUICK ACTIONS</Text>
                 <View>
                   {isWorker ? (
-                    // Worker only sees View My Jobs
-                    <QuickActionItem icon="briefcase-outline" label="View My Jobs" iconColor="#F4C430" />
+                    // Worker or New User (jobsPosted: 0) only sees View My Jobs
+                    <QuickActionItem icon="folder-outline" label="View My Jobs" iconColor="#F4C430" />
                   ) : (
-                    // Provider sees full set
+                    // Provider with jobsPosted > 0 sees full set
                     <>
                       <QuickActionItem icon="add-circle-outline" label="Post a New Job" />
                       <QuickActionItem icon="briefcase-outline" label="View My Jobs" iconColor="#F4C430" />
@@ -255,7 +255,7 @@ const DashboardScreen: React.FC = () => {
                 </View>
 
                 <TouchableOpacity style={styles.postJobBtn} activeOpacity={0.85}>
-                  <Text style={styles.postJobText}>Post a Job →</Text>
+                  <Text style={styles.postJobText}>{isWorker ? 'Start a Job →' : 'Post a Job →'}</Text>
                 </TouchableOpacity>
               </View>
 
@@ -273,7 +273,20 @@ const DashboardScreen: React.FC = () => {
                 {recentJobs.length > 0 ? (
                   recentJobs.map((job) => <JobCard key={job.id} job={job} />)
                 ) : (
-                  <Text style={styles.emptyText}>No recent jobs found.</Text>
+                  <LinearGradient
+                    colors={['rgba(235, 189, 45, 0.08)', 'rgba(255, 255, 255, 0.035)']}
+                    start={{ x: 0.5, y: 0 }}
+                    end={{ x: 0.5, y: 0.6 }}
+                    style={styles.emptyJobsContainer}
+                  >
+                    <View style={styles.emptyJobsIconBox}>
+                      <Ionicons name="scan-outline" size={22} color="#F4C430" />
+                    </View>
+                    <Text style={styles.emptyJobsTitle}>No recent jobs found</Text>
+                    <Text style={styles.emptyJobsSubtitle}>
+                      Your latest jobs will show here after you post or receive tasks.
+                    </Text>
+                  </LinearGradient>
                 )}
               </View>
             </View>
@@ -579,6 +592,45 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     padding: 16,
     fontSize: 13,
+  },
+  emptyJobsContainer: {
+    width: '100%',
+    minHeight: 132,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 22,
+    paddingHorizontal: 18,
+    marginTop: 4,
+    borderWidth: 1,
+    borderColor: 'rgba(235, 189, 45, 0.16)',
+    borderRadius: 14,
+    backgroundColor: '#ffffff09',
+  },
+  emptyJobsIconBox: {
+    width: 44,
+    height: 44,
+    borderRadius: 12,
+    backgroundColor: 'rgba(235, 189, 45, 0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(235, 189, 45, 0.22)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 4,
+  },
+  emptyJobsTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#FFFFFF',
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    textAlign: 'center',
+  },
+  emptyJobsSubtitle: {
+    fontSize: 13,
+    color: '#ffffff9e',
+    textAlign: 'center',
+    lineHeight: 18,
+    maxWidth: 270,
   },
 });
 

@@ -31,10 +31,10 @@ const JobCard: React.FC<{ job: any }> = ({ job }) => {
 };
 
 const ProfileScreen = () => {
-  const { user, profiles } = useAuth();
+  const { activeProfile } = useAuth();
 
-  // Use the profile ID from context, or default to 25 if not available for testing
-  const profileId = profiles?.[0]?.id || 25;
+  // Use the active profile ID from context
+  const profileId = activeProfile?.id;
 
   const [profileData, setProfileData] = useState<any>(null);
   const [recentJobs, setRecentJobs] = useState<any[]>([]);
@@ -87,6 +87,10 @@ const ProfileScreen = () => {
   }, [editLocation, isEditing, showSuggestions]);
 
   const fetchProfileData = async () => {
+    if (!profileId) {
+      setLoading(false);
+      return;
+    }
     try {
       setLoading(true);
 
@@ -164,6 +168,7 @@ const ProfileScreen = () => {
 
   const initials = profileData.initials || '??';
   const name = profileData.name || 'Unknown User';
+  const isWorkerProfile = profileData.profileCategoryName?.toLowerCase() === 'tasker';
 
   return (
     <View style={styles.root}>
@@ -202,24 +207,57 @@ const ProfileScreen = () => {
                 <Text style={styles.taglineText}>{profileData.tagLine || 'Member'}</Text>
               </View>
 
+              {isWorkerProfile && (
+                <View style={styles.ratingRow}>
+                  <Text style={styles.starsText}>
+                    {Array.from({ length: 5 }).map((_, i) => (
+                      <Ionicons key={i} name={i < Math.floor(profileData.rating || 0) ? "star" : "star-outline"} size={14} color="#F4C430" />
+                    ))}
+                  </Text>
+                  <Text style={styles.reviewsText}>
+                    {profileData.rating || 0} ({profileData.reviews || 0} reviews)
+                  </Text>
+                </View>
+              )}
+              <View style={styles.topDivider} />
+
               {/* Stats Row */}
               <View style={styles.statsRow}>
-                <View style={styles.statBox}>
-                  <Text style={styles.statBoxLabel}>Total Jobs</Text>
-                  <Text style={styles.statBoxValue}>{profileData.totalJobs || 0}</Text>
-                </View>
-                <View style={styles.statBox}>
-                  <Text style={styles.statBoxLabel}>Active</Text>
-                  <Text style={[styles.statBoxValue, { color: '#F4C430' }]}>{profileData.activeJobs || 0}</Text>
-                </View>
-                <View style={styles.statBox}>
-                  <Text style={styles.statBoxLabel}>Completed</Text>
-                  <Text style={styles.statBoxValue}>{profileData.completedJobs || 0}</Text>
-                </View>
-                <View style={styles.statBox}>
-                  <Text style={styles.statBoxLabel}>Member Since</Text>
-                  <Text style={styles.statBoxValueSmall}>{profileData.memberSince || '-'}</Text>
-                </View>
+                {isWorkerProfile ? (
+                  <>
+                    <View style={styles.workerStatBox}>
+                      <Text style={styles.workerStatValue}>{profileData.completedJobs || profileData.totalJobs || 0}</Text>
+                      <Text style={styles.workerStatLabel}>Jobs Done</Text>
+                    </View>
+                    <View style={styles.workerStatBox}>
+                      <Text style={styles.workerStatValue}>{profileData.rating || 0}</Text>
+                      <Text style={styles.workerStatLabel}>Rating</Text>
+                    </View>
+                    <View style={styles.workerStatBox}>
+                      <Text style={styles.workerStatValue}>{profileData.memberSince || '-'}</Text>
+                      <Text style={styles.workerStatLabel}>Member</Text>
+                    </View>
+                  </>
+                ) : (
+                  <>
+                    <View style={styles.statBox}>
+                      <Text style={styles.statBoxLabel}>Total Jobs</Text>
+                      <Text style={styles.statBoxValue}>{profileData.totalJobs || 0}</Text>
+                    </View>
+                    <View style={styles.statBox}>
+                      <Text style={styles.statBoxLabel}>Active</Text>
+                      <Text style={[styles.statBoxValue, { color: '#F4C430' }]}>{profileData.activeJobs || 0}</Text>
+                    </View>
+                    <View style={styles.statBox}>
+                      <Text style={styles.statBoxLabel}>Completed</Text>
+                      <Text style={styles.statBoxValue}>{profileData.completedJobs || 0}</Text>
+                    </View>
+                    <View style={styles.statBox}>
+                      <Text style={styles.statBoxLabel}>Member Since</Text>
+                      <Text style={styles.statBoxValueSmall}>{profileData.memberSince || '-'}</Text>
+                    </View>
+                  </>
+                )}
               </View>
 
               {/* Edit Profile Button */}
@@ -333,23 +371,81 @@ const ProfileScreen = () => {
                     </TouchableOpacity>
                   </View>
                 </View>
+              ) : isWorkerProfile ? (
+                // ── WORKER PROFILE DETAILS ──
+                <View>
+                  <Text style={styles.sectionTitleWorker}>ABOUT</Text>
+                  {!!profileData.profileDescription && (
+                    <Text style={styles.workerDescText}>{profileData.profileDescription}</Text>
+                  )}
+                  <View style={styles.workerDivider} />
+
+                  <Text style={styles.sectionTitleWorker}>CONTACT</Text>
+                  <View style={styles.workerContactBox}>
+                    <View style={styles.workerContactRow}>
+                      <Ionicons name="mail-outline" size={16} color="#38BDF8" style={styles.workerContactIcon} />
+                      <Text style={styles.workerContactText}>{profileData.email || '-'}</Text>
+                    </View>
+                  </View>
+                  <View style={styles.workerContactBox}>
+                    <View style={styles.workerContactRow}>
+                      <Ionicons name="call-outline" size={16} color="#34D399" style={styles.workerContactIcon} />
+                      <Text style={styles.workerContactText}>{profileData.phone || '-'}</Text>
+                    </View>
+                  </View>
+                  <View style={styles.workerContactBox}>
+                    <View style={styles.workerContactRow}>
+                      <Ionicons name="location-outline" size={16} color="#FF6B6B" style={[styles.workerContactIcon, { marginTop: 2 }]} />
+                      <Text style={styles.workerContactText}>{profileData.location || '-'}</Text>
+                    </View>
+                  </View>
+                  <View style={styles.workerContactBox}>
+                    <View style={styles.workerContactRow}>
+                      <Ionicons name="map-outline" size={16} color="#4ADE80" style={styles.workerContactIcon} />
+                      <Text style={styles.workerContactText}>Works within {profileData.workRadius || 20}km</Text>
+                    </View>
+                  </View>
+                  <View style={styles.workerDivider} />
+
+                  <Text style={styles.sectionTitleWorker}>SKILLS</Text>
+                  <View style={styles.skillsContainerWorker}>
+                    {profileData.skills?.map((skill: string, idx: number) => (
+                      <View key={idx} style={styles.skillPillWorker}>
+                        <Text style={styles.skillPillTextWorker}>{skill}</Text>
+                      </View>
+                    ))}
+                  </View>
+                  <View style={styles.workerDivider} />
+
+                  <Text style={styles.sectionTitleWorker}>AVAILABILITY</Text>
+                  <View style={styles.availabilityContainerWorker}>
+                    {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map(day => {
+                      const isAvailable = profileData.availability?.includes(day);
+                      return (
+                        <View key={day} style={[styles.availPillWorker, isAvailable && styles.availPillActiveWorker]}>
+                          <Text style={[styles.availPillTextWorker, isAvailable && styles.availPillTextActiveWorker]}>{day}</Text>
+                        </View>
+                      );
+                    })}
+                  </View>
+                </View>
               ) : (
                 // ── ACCOUNT INFO & ACTIVITY ──
                 <View>
                   <Text style={styles.sectionTitle}>ACCOUNT INFORMATION</Text>
 
                   <View style={styles.infoRow}>
-                    <Ionicons name="person-outline" size={16} color="#9CA3AF" />
+                    <Ionicons name="person-outline" size={16} color="#F4C430" />
                     <Text style={styles.infoText}>{profileData.name || '-'}</Text>
                   </View>
 
                   <View style={styles.infoRow}>
-                    <Ionicons name="mail-outline" size={16} color="#9CA3AF" />
+                    <Ionicons name="mail-outline" size={16} color="#38BDF8" />
                     <Text style={styles.infoText}>{profileData.email || '-'}</Text>
                   </View>
 
                   <View style={styles.infoRow}>
-                    <Ionicons name="call-outline" size={16} color="#9CA3AF" />
+                    <Ionicons name="call-outline" size={16} color="#34D399" />
                     <Text style={styles.infoText}>{profileData.phone || '-'}</Text>
                   </View>
 
@@ -552,7 +648,6 @@ const styles = StyleSheet.create({
   topDivider: {
     height: 1,
     backgroundColor: 'rgba(255,255,255,0.05)',
-    marginHorizontal: -20,
     marginBottom: 20,
   },
 
@@ -759,6 +854,124 @@ const styles = StyleSheet.create({
     color: '#D1D5DB',
     fontSize: 13,
     lineHeight: 18,
+  },
+
+  // Worker Profile specific styles
+  ratingRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  starsText: {
+    marginRight: 8,
+  },
+  reviewsText: {
+    color: '#9CA3AF',
+    fontSize: 13,
+  },
+  workerStatBox: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.06)',
+    backgroundColor: '#151912',
+    borderRadius: 8,
+    paddingVertical: 12,
+    marginHorizontal: 4,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  workerStatValue: {
+    color: '#FFFFFF',
+    fontSize: 16,
+    fontWeight: '800',
+    marginBottom: 4,
+  },
+  workerStatLabel: {
+    color: '#6B7280',
+    fontSize: 11,
+    fontWeight: '600',
+  },
+  sectionTitleWorker: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#9CA3AF',
+    letterSpacing: 1.5,
+    marginBottom: 16,
+  },
+  workerDescText: {
+    color: '#D1D5DB',
+    fontSize: 14,
+    lineHeight: 22,
+    marginBottom: 8,
+  },
+  workerDivider: {
+    height: 1,
+    backgroundColor: 'rgba(255,255,255,0.05)',
+    marginVertical: 20,
+    marginHorizontal: -20,
+  },
+  workerContactBox: {
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.08)',
+    backgroundColor: '#1E1E17',
+    borderRadius: 8,
+    padding: 14,
+    marginBottom: 10,
+  },
+  workerContactRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  workerContactIcon: {
+    marginRight: 12,
+  },
+  workerContactText: {
+    flex: 1,
+    color: '#E5E7EB',
+    fontSize: 14,
+    fontWeight: '500',
+  },
+  skillsContainerWorker: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 10,
+  },
+  skillPillWorker: {
+    borderWidth: 1,
+    borderColor: 'rgba(244,196,48,0.3)',
+    borderRadius: 100,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+  },
+  skillPillTextWorker: {
+    color: '#F4C430',
+    fontSize: 13,
+    fontWeight: '600',
+  },
+  availabilityContainerWorker: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  availPillWorker: {
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+    borderRadius: 8,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    width: '13%',
+    alignItems: 'center',
+  },
+  availPillActiveWorker: {
+    borderColor: 'rgba(244,196,48,0.4)',
+  },
+  availPillTextWorker: {
+    color: '#6B7280',
+    fontSize: 12,
+    fontWeight: '600',
+  },
+  availPillTextActiveWorker: {
+    color: '#F4C430',
   },
 });
 

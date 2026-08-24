@@ -19,6 +19,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { api } from '../config/api';
 import { ENDPOINTS } from '../config/endpoints';
 import Header from '../components/Header';
+import FloatingFormMessage from '../components/FloatingFormMessage';
+import * as ImagePicker from 'expo-image-picker';
 
 // ─── Types ────────────────────────────────────────────────────────────
 interface Category { id: number; name: string; img: string; }
@@ -35,10 +37,10 @@ const EQUIPMENT_OPTIONS = [
   'I have hand tools', 'I have a ladder', 'I have safety equipment',
 ];
 
-const TOTAL_STEPS = 6;
-
-const TopStepBar: React.FC<{ step: number }> = ({ step }) => {
-  const topLabels = ['Personal Info', 'Expertise', 'Verification', 'Service', 'Financial', 'Pledge'];
+const TopStepBar: React.FC<{ step: number, isSignupFlow: boolean }> = ({ step, isSignupFlow }) => {
+  const topLabels = isSignupFlow
+    ? ['Personal Info', 'Expertise', 'Verification', 'Service', 'Financial', 'Account Security', 'Pledge']
+    : ['Personal Info', 'Expertise', 'Verification', 'Service', 'Financial', 'Pledge'];
   return (
     <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.topLabelRow}>
       {topLabels.map((label, i) => {
@@ -62,17 +64,17 @@ const TopStepBar: React.FC<{ step: number }> = ({ step }) => {
   );
 };
 
-const BottomProgressBar: React.FC<{ step: number }> = ({ step }) => {
+const BottomProgressBar: React.FC<{ step: number, totalSteps: number }> = ({ step, totalSteps }) => {
   return (
     <View>
       <View style={styles.progressTrackWrap}>
         <View style={styles.progressTrack}>
-          <View style={[styles.progressFill, { width: `${(step / TOTAL_STEPS) * 100}%` }]} />
+          <View style={[styles.progressFill, { width: `${(step / totalSteps) * 100}%` }]} />
         </View>
       </View>
 
       <View style={styles.dotRow}>
-        {Array.from({ length: TOTAL_STEPS }).map((_, i) => {
+        {Array.from({ length: totalSteps }).map((_, i) => {
           const idx = i + 1;
           const done = idx < step;
           const active = idx === step;
@@ -95,14 +97,21 @@ const BottomProgressBar: React.FC<{ step: number }> = ({ step }) => {
 // ─── Main Screen ──────────────────────────────────────────────────────
 const SignupScreen: React.FC = () => {
   const navigation = useNavigation<any>();
-  const { user, profiles, activeProfile } = useAuth();
+  const { user, activeProfile, setActiveProfile, refreshProfiles } = useAuth();
 
   // Determine existing worker profile id (to pre-fill)
   const workerProfileId = activeProfile?.id || null;
+  const isSignupFlow = !user;
+  const totalSteps = isSignupFlow ? 7 : 6;
 
   const [step, setStep] = useState(1);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [floatingMsg, setFloatingMsg] = useState<{ message: string, type: 'error' | 'success' } | null>(null);
+
+  const showMessage = (message: string, type: 'error' | 'success' = 'error') => {
+    setFloatingMsg({ message, type });
+  };
 
   // Form data lookup
   const [categories, setCategories] = useState<Category[]>([]);
@@ -136,6 +145,25 @@ const SignupScreen: React.FC = () => {
   const [idUrls, setIdUrls] = useState<string[]>([]);
   const [profilePhotoUrls, setProfilePhotoUrls] = useState<string[]>([]);
 
+  const pickImage = async (type: 'id' | 'photo' | 'certificate') => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      quality: 0.7,
+      base64: true,
+    });
+
+    if (!result.canceled && result.assets[0].base64) {
+      const dataUri = `data:image/jpeg;base64,${result.assets[0].base64}`;
+      if (type === 'id') {
+        setIdUrls(prev => [...prev, dataUri]);
+      } else if (type === 'photo') {
+        setProfilePhotoUrls(prev => [...prev, dataUri]);
+      } else {
+        setCertificateUrls(prev => [...prev, dataUri]);
+      }
+    }
+  };
+
   // Step 4 – Service Parameters
   const [workRadius, setWorkRadius] = useState(20);
   const sliderTrackWidth = useRef(0);
@@ -166,11 +194,18 @@ const SignupScreen: React.FC = () => {
   const [bankName, setBankName] = useState('');
   const [accountNumber, setAccountNumber] = useState('');
   const [walletType, setWalletType] = useState('');
+  const [walletDropdownOpen, setWalletDropdownOpen] = useState(false);
   const [walletNumber, setWalletNumber] = useState('');
   const [taxName, setTaxName] = useState('');
   const [taxId, setTaxId] = useState('');
 
-  // Step 6 – Pledge
+  // Step 6 – Account Security
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
+  // Step 7 – Pledge
   const [agreeTerms, setAgreeTerms] = useState(false);
   const [agreeCode, setAgreeCode] = useState(false);
   const [agreeAccuracy, setAgreeAccuracy] = useState(false);
@@ -218,48 +253,52 @@ const SignupScreen: React.FC = () => {
         if (catRes.success && catRes.data) setCategories(catRes.data);
         if (expRes.success && expRes.data) setExperienceLevels(expRes.data);
 
-        // Pre-fill from existing worker profile
+        // Default to user data if available
+        if (user) {
+          setEmail(user.email || '');
+          const parts = user.name?.split(' ') || [];
+          setFirstName(parts[0] || '');
+          setMiddleName(parts.slice(1).join(' ') || '');
+        }
+
+        // Pre-fill from existing profile if available
         if (workerProfileId) {
           const profileRes = await api.get<any>(`${ENDPOINTS.USER_PROFILE.PROFILE}/${workerProfileId}`);
           if (profileRes.success && profileRes.data) {
             const d = profileRes.data;
-            setFirstName(d.firstName || '');
-            setMiddleName(d.lastName || '');
-            setBusinessName(d.businessName || '');
-            setPhone(d.phone || '');
-            setEmail(d.email || '');
-            setLocation(d.location || '');
-            setCity(d.city || '');
-            setState(d.state || '');
-            setLatitude(d.latitude || 0);
-            setLongitude(d.longitude || 0);
-            setSelectedCategoryId(d.taskCategoryId || null);
-            setSelectedJobTypeIds(d.jobTypeIds || []);
-            setExperienceLevelId(d.yearsOfExperience ? (d.yearsOfExperience <= 1 ? 1 : d.yearsOfExperience <= 2 ? 2 : d.yearsOfExperience <= 5 ? 3 : d.yearsOfExperience <= 10 ? 4 : 5) : null);
-            setCertificateUrls(d.certificateUrls || []);
-            setIdUrls(d.idUrls || []);
-            setProfilePhotoUrls(d.profilePhotoUrls || []);
-            setWorkRadius(d.workRadius || 20);
-            setSelectedDays(
-              (d.availability || []).map((abbr: string) => {
-                const found = DAYS.find(day => DAY_FULL[day]?.startsWith(abbr) || abbr.startsWith(day));
-                return found || abbr;
-              }).filter((d: string) => DAYS.includes(d))
-            );
-            setSelectedEquipment(d.equipment || []);
-            setBankName(d.bankName || '');
-            setAccountNumber(d.accountNumber || '');
-            setWalletType(d.walletType || '');
-            setWalletNumber(d.walletNumber || '');
-            setTaxName(d.taxName || '');
-            setTaxId(d.taxId || '');
+            if (d.firstName) setFirstName(d.firstName);
+            if (d.lastName) setMiddleName(d.lastName);
+            if (d.businessName) setBusinessName(d.businessName);
+            if (d.phone) setPhone(d.phone);
+            if (d.email) setEmail(d.email);
+            if (d.location) setLocation(d.location);
+            if (d.city) setCity(d.city);
+            if (d.state) setState(d.state);
+            if (d.latitude) setLatitude(d.latitude);
+            if (d.longitude) setLongitude(d.longitude);
+            if (d.taskCategoryId) setSelectedCategoryId(d.taskCategoryId);
+            if (d.jobTypeIds) setSelectedJobTypeIds(d.jobTypeIds);
+            if (d.yearsOfExperience) setExperienceLevelId(d.yearsOfExperience <= 1 ? 1 : d.yearsOfExperience <= 2 ? 2 : d.yearsOfExperience <= 5 ? 3 : d.yearsOfExperience <= 10 ? 4 : 5);
+            if (d.certificateUrls) setCertificateUrls(d.certificateUrls);
+            if (d.idUrls) setIdUrls(d.idUrls);
+            if (d.profilePhotoUrls) setProfilePhotoUrls(d.profilePhotoUrls);
+            if (d.workRadius) setWorkRadius(d.workRadius);
+            if (d.availability) {
+              setSelectedDays(
+                d.availability.map((abbr: string) => {
+                  const found = DAYS.find(day => DAY_FULL[day]?.startsWith(abbr) || abbr.startsWith(day));
+                  return found || abbr;
+                }).filter((d: string) => DAYS.includes(d))
+              );
+            }
+            if (d.equipment) setSelectedEquipment(d.equipment);
+            if (d.bankName) setBankName(d.bankName);
+            if (d.accountNumber) setAccountNumber(d.accountNumber);
+            if (d.walletType) setWalletType(d.walletType);
+            if (d.walletNumber) setWalletNumber(d.walletNumber);
+            if (d.taxName) setTaxName(d.taxName);
+            if (d.taxId) setTaxId(d.taxId);
           }
-        } else {
-          // Pre-fill from user
-          setEmail(user?.email || '');
-          const parts = user?.name?.split(' ') || [];
-          setFirstName(parts[0] || '');
-          setMiddleName(parts.slice(1).join(' ') || '');
         }
       } catch (e) {
         console.error('Load error:', e);
@@ -283,11 +322,97 @@ const SignupScreen: React.FC = () => {
   };
 
   const handleNext = () => {
+    if (step === 1) {
+      if (!firstName.trim()) {
+        showMessage('Please enter your first name.', 'error');
+        return;
+      }
+      if (!middleName.trim()) {
+        showMessage('Please enter your last name.', 'error');
+        return;
+      }
+      if (!businessName.trim()) {
+        showMessage('Please enter your business name.', 'error');
+        return;
+      }
+      if (!phone.trim()) {
+        showMessage('Please enter your contact number.', 'error');
+        return;
+      }
+      if (!email.trim()) {
+        showMessage('Please enter your email address.', 'error');
+        return;
+      }
+      if (!location.trim() || !latitude || !longitude) {
+        showMessage('Please select a valid address from the suggestions.', 'error');
+        return;
+      }
+    }
     if (step === 3 && !consentChecked) {
-      Alert.alert('Consent Required', 'Please agree to the background safety screening to continue.');
+      showMessage('Please agree to the background safety screening to continue.', 'error');
       return;
     }
-    if (step < TOTAL_STEPS) setStep(s => s + 1);
+    if (step === 2) {
+      if (!selectedCategoryId) {
+        showMessage('Please select a primary category.', 'error');
+        return;
+      }
+      if (selectedJobTypeIds.length === 0) {
+        showMessage('Please select at least one secondary category.', 'error');
+        return;
+      }
+      if (!experienceLevelId) {
+        showMessage('Please select your years of experience.', 'error');
+        return;
+      }
+    }
+    if (step === 4) {
+      if (selectedDays.length === 0) {
+        showMessage('Please select at least one availability day.', 'error');
+        return;
+      }
+    }
+    if (step === 5) {
+      if (payoutMethod === 'bank') {
+        if (!bankName.trim()) {
+          showMessage('Please enter your bank name.', 'error');
+          return;
+        }
+        if (!accountNumber.trim()) {
+          showMessage('Please enter your account number.', 'error');
+          return;
+        }
+      }
+      if (payoutMethod === 'wallet') {
+        if (!walletType) {
+          showMessage('Please select a wallet type.', 'error');
+          return;
+        }
+        if (!walletNumber.trim()) {
+          showMessage('Please enter your wallet ID or number.', 'error');
+          return;
+        }
+      }
+      if (!taxName.trim()) {
+        showMessage('Please enter your legal name for tax information.', 'error');
+        return;
+      }
+      if (!taxId.trim()) {
+        showMessage('Please enter your Tax ID / SSN.', 'error');
+        return;
+      }
+    }
+    if (step === 6 && isSignupFlow) {
+      if (!password || !confirmPassword) {
+        showMessage('Please enter a password and confirm it.', 'error');
+        return;
+      }
+      if (password !== confirmPassword) {
+        showMessage('Passwords do not match.', 'error');
+        return;
+      }
+    }
+    if (step < totalSteps) setStep(s => s + 1);
   };
   const handleBack = () => {
     if (step > 1) setStep(s => s - 1);
@@ -296,12 +421,12 @@ const SignupScreen: React.FC = () => {
 
   const handleSubmit = async () => {
     if (!agreeTerms || !agreeCode || !agreeAccuracy) {
-      Alert.alert('Agreement Required', 'Please agree to all terms to continue.');
+      showMessage('Please agree to all terms to continue.', 'error');
       return;
     }
     setSubmitting(true);
     try {
-      const payload = {
+      let payload: any = {
         email,
         phoneNo: phone,
         businessName,
@@ -310,33 +435,63 @@ const SignupScreen: React.FC = () => {
         state,
         latitude,
         longitude,
-        baseProfileId: workerProfileId,
         taskCategoryId: selectedCategoryId,
         jobTypeIds: selectedJobTypeIds,
-        experienceLevelId,
-        certificateUrls,
         workRadius,
+        experienceLevelId,
         days: selectedDays.map(d => DAY_FULL[d]),
         equipment: selectedEquipment,
         payoutMethod,
-        bankName: payoutMethod === 'bank' ? bankName : null,
-        accountNumber: payoutMethod === 'bank' ? accountNumber : null,
-        walletType: payoutMethod === 'wallet' ? walletType : null,
-        walletNumber: payoutMethod === 'wallet' ? walletNumber : null,
-        taxName: taxName || null,
-        taxId: taxId || null,
+        bankName: payoutMethod === 'bank' ? bankName : (isSignupFlow ? '' : null),
+        accountNumber: payoutMethod === 'bank' ? accountNumber : (isSignupFlow ? '' : null),
+        walletType: payoutMethod === 'wallet' ? walletType : (isSignupFlow ? '' : null),
+        walletNumber: payoutMethod === 'wallet' ? walletNumber : (isSignupFlow ? '' : null),
+        taxName: taxName || (isSignupFlow ? '' : null),
+        taxId: taxId || (isSignupFlow ? '' : null),
       };
 
-      const res = await api.post(ENDPOINTS.USER_PROFILE.CREATE_TASKER_PROFILE, payload);
-      if (res.success) {
-        Alert.alert('Success!', 'Your worker profile has been created.', [
-          { text: 'OK', onPress: () => navigation.navigate('Dashboard') }
-        ]);
+      if (isSignupFlow) {
+        payload = {
+          firstName: firstName.trim(),
+          lastName: middleName.trim(),
+          ...payload,
+          password,
+          userTypeId: 3,
+          countryIdx: 1,
+          primaryCategoryId: selectedCategoryId,
+          IdUrls: idUrls,
+          CertificateUrls: certificateUrls,
+          ProfilePhotoUrls: profilePhotoUrls,
+        };
       } else {
-        Alert.alert('Failed', 'Failed to create new profile. Please try again.');
+        payload = {
+          ...payload,
+          baseProfileId: workerProfileId,
+        };
+      }
+
+      const endpoint = isSignupFlow ? ENDPOINTS.USER_PROFILE.CREATE : ENDPOINTS.USER_PROFILE.CREATE_TASKER_PROFILE;
+      const res = await api.post(endpoint, payload);
+      if (res.success) {
+        const msg = (res.data as any)?.message || `Your ${isSignupFlow ? 'account' : 'worker profile'} has been created successfully.`;
+        showMessage(msg, 'success');
+        if (isSignupFlow) {
+          setTimeout(() => navigation.navigate('Login' as never), 2500);
+        } else {
+          const newProfileId = (res.data as any)?.profileId;
+          const updatedProfiles = await refreshProfiles();
+          if (newProfileId) {
+            const newProfile = updatedProfiles.find(p => p.id === newProfileId);
+            if (newProfile) setActiveProfile(newProfile);
+          }
+          setTimeout(() => navigation.navigate('Dashboard' as never), 2500);
+        }
+      } else {
+        const errMsg = res.message || `Failed to create ${isSignupFlow ? 'account' : 'worker profile'}. Please try again.`;
+        showMessage(errMsg, 'error');
       }
     } catch {
-      Alert.alert('Error', 'Failed to create new profile.');
+      showMessage('Failed to create. Please try again.', 'error');
     } finally {
       setSubmitting(false);
     }
@@ -345,7 +500,7 @@ const SignupScreen: React.FC = () => {
   if (loading) {
     return (
       <View style={styles.root}>
-        <Header showAvatar={true} />
+        <Header showAvatar={!isSignupFlow} />
         <View style={styles.centerLoader}>
           <ActivityIndicator size="large" color="#F4C430" />
         </View>
@@ -358,7 +513,7 @@ const SignupScreen: React.FC = () => {
 
   return (
     <View style={styles.root}>
-      <Header showAvatar={true} />
+      <Header showAvatar={!isSignupFlow} />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <ImageBackground
           source={require('../assets/bg6.png')}
@@ -373,14 +528,14 @@ const SignupScreen: React.FC = () => {
               <View style={styles.vanguardPill}>
                 <Text style={styles.vanguardText}>VANGUARD PROGRAM</Text>
               </View>
-              <Text style={styles.pageTitle}>Create New{'\n'}Profile.</Text>
-              <Text style={styles.pageSubtitle}>Create a new profile using your existing details.</Text>
-              <TopStepBar step={step} />
+              <Text style={styles.pageTitle}>{isSignupFlow ? "Join our\nTeam." : "Create New\nProfile."}</Text>
+              <Text style={styles.pageSubtitle}>{isSignupFlow ? "Become a trusted service provider in your community." : "Create a new profile using your existing details."}</Text>
+              <TopStepBar step={step} isSignupFlow={isSignupFlow} />
             </View>
 
             {/* ── Form card ─────────────────────────────── */}
             <View style={styles.bottomWrapper}>
-              <BottomProgressBar step={step} />
+              <BottomProgressBar step={step} totalSteps={totalSteps} />
 
               {/* ── STEP 1: Personal Info ─── */}
               {step === 1 && (
@@ -391,7 +546,7 @@ const SignupScreen: React.FC = () => {
                   <Text style={styles.fieldLabel}>FIRST NAME</Text>
                   <TextInput style={styles.input} value={firstName} onChangeText={setFirstName} placeholderTextColor="#6B7280" />
 
-                  <Text style={styles.fieldLabel}>MIDDLE NAME</Text>
+                  <Text style={styles.fieldLabel}>LAST NAME</Text>
                   <TextInput style={styles.input} value={middleName} onChangeText={setMiddleName} placeholderTextColor="#6B7280" />
 
                   <Text style={styles.fieldLabel}>BUSINESS NAME</Text>
@@ -509,11 +664,11 @@ const SignupScreen: React.FC = () => {
                   )}
 
                   <Text style={[styles.fieldLabel, { marginTop: 16 }]}>CERTIFICATIONS / LICENSES <Text style={styles.fieldLabelNote}>(optional)</Text></Text>
-                  <View style={styles.uploadBox}>
+                  <TouchableOpacity style={styles.uploadBox} onPress={() => pickImage('certificate')} activeOpacity={0.8}>
                     <Ionicons name="document-outline" size={28} color="#6B7280" />
                     <Text style={styles.uploadText}>Upload certificates or licenses</Text>
-                    <Text style={styles.uploadHint}>PDF, JPG, PNG up to 10MB</Text>
-                  </View>
+                    <Text style={styles.uploadHint}>JPG, PNG up to 10MB</Text>
+                  </TouchableOpacity>
 
                   {certificateUrls.length > 0 && (
                     <View style={styles.certificateList}>
@@ -541,11 +696,11 @@ const SignupScreen: React.FC = () => {
                   <Text style={styles.stepSubtitle}>This step is mandatory to ensure community safety</Text>
 
                   <Text style={styles.fieldLabel}>GOVERNMENT ID OR PASSPORT</Text>
-                  <View style={styles.uploadBox}>
+                  <TouchableOpacity style={styles.uploadBox} onPress={() => pickImage('id')} activeOpacity={0.8}>
                     <Ionicons name="card-outline" size={28} color="#6B7280" />
                     <Text style={styles.uploadText}>Upload your government-issued ID</Text>
-                    <Text style={styles.uploadHint}>JPG, PNG or PDF — clearly visible</Text>
-                  </View>
+                    <Text style={styles.uploadHint}>JPG or PNG — clearly visible</Text>
+                  </TouchableOpacity>
 
                   {idUrls.length > 0 && (
                     <View style={styles.idGrid}>
@@ -570,11 +725,11 @@ const SignupScreen: React.FC = () => {
                   )}
 
                   <Text style={[styles.fieldLabel, { marginTop: 16 }]}>PROFILE PHOTO</Text>
-                  <View style={styles.uploadBox}>
+                  <TouchableOpacity style={styles.uploadBox} onPress={() => pickImage('photo')} activeOpacity={0.8}>
                     <Ionicons name="person-circle-outline" size={28} color="#6B7280" />
                     <Text style={styles.uploadText}>Upload a clear professional headshot</Text>
                     <Text style={styles.uploadHint}>JPG or PNG, at least 400×400px</Text>
-                  </View>
+                  </TouchableOpacity>
 
                   {profilePhotoUrls.length > 0 && (
                     <View style={styles.profilePhotoWrap}>
@@ -711,9 +866,32 @@ const SignupScreen: React.FC = () => {
                   {payoutMethod === 'wallet' && (
                     <>
                       <Text style={styles.fieldLabel}>WALLET TYPE</Text>
-                      <TextInput style={styles.input} value={walletType} onChangeText={setWalletType} placeholderTextColor="#6B7280" placeholder="e.g. PayPal, Venmo" />
-                      <Text style={styles.fieldLabel}>WALLET NUMBER / ID</Text>
-                      <TextInput style={styles.input} value={walletNumber} onChangeText={setWalletNumber} placeholderTextColor="#6B7280" />
+                      <TouchableOpacity
+                        style={styles.dropdownHeader}
+                        onPress={() => setWalletDropdownOpen(!walletDropdownOpen)}
+                      >
+                        <Text style={styles.dropdownHeaderText}>
+                          {walletType || 'Select wallet'}
+                        </Text>
+                        <Ionicons name={walletDropdownOpen ? 'chevron-up' : 'chevron-down'} size={20} color="#9CA3AF" />
+                      </TouchableOpacity>
+                      {walletDropdownOpen && (
+                        <View style={styles.dropdownWrap}>
+                          {['PayPal', 'Venmo', 'Cash App', 'Zelle'].map(option => (
+                            <TouchableOpacity
+                              key={option}
+                              style={[styles.dropdownOption, walletType === option && styles.dropdownOptionActive]}
+                              onPress={() => { setWalletType(option); setWalletDropdownOpen(false); }}
+                            >
+                              <Text style={[styles.dropdownOptionText, walletType === option && styles.dropdownOptionTextActive]}>{option}</Text>
+                              {walletType === option && <Ionicons name="checkmark" size={14} color="#F4C430" />}
+                            </TouchableOpacity>
+                          ))}
+                        </View>
+                      )}
+
+                      <Text style={styles.fieldLabel}>WALLET ID / NUMBER</Text>
+                      <TextInput style={styles.input} value={walletNumber} onChangeText={setWalletNumber} placeholderTextColor="#6B7280" placeholder="Enter your wallet ID or number" />
                     </>
                   )}
 
@@ -725,8 +903,48 @@ const SignupScreen: React.FC = () => {
                 </>
               )}
 
-              {/* ── STEP 6: Pledge ─── */}
-              {step === 6 && (
+              {/* ── STEP 6: Account Security (Signup Only) ─── */}
+              {step === 6 && isSignupFlow && (
+                <>
+                  <Text style={styles.stepTitle}>Account Security</Text>
+                  <Text style={styles.stepSubtitle}>Create your login credentials</Text>
+
+                  <Text style={styles.fieldLabel}>PASSWORD</Text>
+                  <View style={styles.passwordWrap}>
+                    <Ionicons name="lock-closed-outline" size={20} color="#F4C430" style={styles.inputIcon} />
+                    <TextInput
+                      style={styles.inputWithIcon}
+                      placeholder="Create password"
+                      placeholderTextColor="#6B7280"
+                      secureTextEntry={!showPassword}
+                      value={password}
+                      onChangeText={setPassword}
+                    />
+                    <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIcon}>
+                      <Ionicons name={showPassword ? 'eye-outline' : 'eye-off-outline'} size={20} color="#6B7280" />
+                    </TouchableOpacity>
+                  </View>
+
+                  <Text style={styles.fieldLabel}>CONFIRM PASSWORD</Text>
+                  <View style={styles.passwordWrap}>
+                    <Ionicons name="lock-closed-outline" size={20} color="#F4C430" style={styles.inputIcon} />
+                    <TextInput
+                      style={styles.inputWithIcon}
+                      placeholder="Confirm password"
+                      placeholderTextColor="#6B7280"
+                      secureTextEntry={!showConfirmPassword}
+                      value={confirmPassword}
+                      onChangeText={setConfirmPassword}
+                    />
+                    <TouchableOpacity onPress={() => setShowConfirmPassword(!showConfirmPassword)} style={styles.eyeIcon}>
+                      <Ionicons name={showConfirmPassword ? 'eye-outline' : 'eye-off-outline'} size={20} color="#6B7280" />
+                    </TouchableOpacity>
+                  </View>
+                </>
+              )}
+
+              {/* ── STEP 7 (or 6): Pledge ─── */}
+              {step === totalSteps && (
                 <>
                   <Text style={[styles.stepTitle, { fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif', fontSize: 22, textAlign: 'center' }]}>The Vanguard Pledge</Text>
                   <Text style={[styles.stepSubtitle, { textAlign: 'center' }]}>Review your details and commit to the code</Text>
@@ -778,25 +996,23 @@ const SignupScreen: React.FC = () => {
                   <Text style={styles.backBtnText}>← Back</Text>
                 </TouchableOpacity>
 
-                {step < TOTAL_STEPS ? (
-                  <TouchableOpacity style={styles.nextBtn} onPress={handleNext} activeOpacity={0.8}>
-                    <Text style={styles.nextBtnText}>Next →</Text>
-                  </TouchableOpacity>
-                ) : (
-                  <TouchableOpacity style={styles.nextBtn} onPress={handleSubmit} activeOpacity={0.8} disabled={submitting}>
-                    {submitting ? (
-                      <ActivityIndicator size="small" color="#131313" />
-                    ) : (
-                      <Text style={styles.nextBtnText}>+ Create Profile</Text>
-                    )}
-                  </TouchableOpacity>
-                )}
+                <TouchableOpacity style={styles.nextBtn} onPress={step === totalSteps ? handleSubmit : handleNext} disabled={submitting}>
+                  {submitting ? <ActivityIndicator color="#131313" size="small" /> : (
+                    <Text style={styles.nextBtnText}>{step === totalSteps ? (isSignupFlow ? '\u2192 Submit Application' : '+ Create Profile') : 'Next \u2192'}</Text>
+                  )}
+                </TouchableOpacity>
               </View>
 
             </View>
           </View>
         </ImageBackground>
       </ScrollView>
+
+      <FloatingFormMessage
+        message={floatingMsg?.message || null}
+        type={floatingMsg?.type || 'error'}
+        onClose={() => setFloatingMsg(null)}
+      />
     </View>
   );
 };
@@ -806,8 +1022,8 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: '#131310' },
   centerLoader: { flex: 1, justifyContent: 'center', alignItems: 'center' },
   scroll: { flex: 1 },
-  scrollContent: { paddingBottom: 40 },
-  bgImage: {},
+  scrollContent: { flexGrow: 1 },
+  bgImage: { flexGrow: 1, paddingBottom: 24 },
   bgTint: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(10,10,5,0.82)',
@@ -944,6 +1160,28 @@ const styles = StyleSheet.create({
     borderColor: 'rgba(255,255,255,0.04)',
     paddingHorizontal: 14,
     marginBottom: 14,
+  },
+  passwordWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#28281e',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.04)',
+    marginBottom: 14,
+  },
+  inputWithIcon: {
+    flex: 1,
+    color: '#FFFFFF',
+    fontSize: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+  },
+  inputIcon: {
+    paddingHorizontal: 12,
+  },
+  eyeIcon: {
+    paddingHorizontal: 12,
   },
   inputFlex: { flex: 1, color: '#FFFFFF', fontSize: 14, paddingVertical: 12 },
 
@@ -1153,8 +1391,8 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
     backgroundColor: 'rgba(255,255,255,0.03)',
   },
-  dayChipActive: { 
-    borderColor: '#F4C430', 
+  dayChipActive: {
+    borderColor: '#F4C430',
     backgroundColor: 'rgba(244,196,48,0.12)',
   },
   dayChipText: { color: '#9CA3AF', fontSize: 13, fontWeight: '600' },
@@ -1218,17 +1456,17 @@ const styles = StyleSheet.create({
     padding: 12,
   },
   backBtn: {
-    flex: 1, paddingVertical: 14, borderRadius: 40,
+    flex: 1, paddingVertical: 14, paddingHorizontal: 5, borderRadius: 40,
     borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)',
     backgroundColor: '#1C1C14', alignItems: 'center',
     justifyContent: 'center'
   },
   backBtnText: { color: '#FFFFFF', fontSize: 15, fontWeight: '600' },
   nextBtn: {
-    flex: 1, paddingVertical: 14, borderRadius: 40,
+    flex: 1, paddingVertical: 14, paddingHorizontal: 5, borderRadius: 40,
     backgroundColor: '#F4C430', alignItems: 'center', justifyContent: 'center',
   },
-  nextBtnText: { color: '#131313', fontSize: 15, fontWeight: '700' },
+  nextBtnText: { color: '#131313', fontSize: 15, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
 });
 
 export default SignupScreen;

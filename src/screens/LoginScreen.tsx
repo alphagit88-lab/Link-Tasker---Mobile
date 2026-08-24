@@ -8,16 +8,20 @@ import {
   KeyboardAvoidingView,
   Platform,
   ScrollView,
+  Modal,
+  ImageBackground,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useAuth } from '../contexts/AuthContext';
+import { useAuth, Profile } from '../contexts/AuthContext';
 import { themeColors } from '../theme/colors';
-import { navigationRef } from '../navigation/navigationRef';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import Header from '../components/Header';
 import FormMessage from '../components/FormMessage';
 
 const LoginScreen: React.FC = () => {
-  const { login, rememberedPhone } = useAuth();
+  const { user, login, logout, rememberedPhone, setActiveProfile } = useAuth();
+  const navigation = useNavigation();
+  const route = useRoute();
   const [identifier, setIdentifier] = useState(rememberedPhone || '');
   const [password, setPassword] = useState('');
   const [rememberMe, setRememberMe] = useState(!!rememberedPhone);
@@ -28,6 +32,11 @@ const LoginScreen: React.FC = () => {
   const [emailError, setEmailError] = useState('');
   const [passwordError, setPasswordError] = useState('');
   const [globalError, setGlobalError] = useState('');
+
+  // Profile Selection Modal states (when jobsPosted === 0)
+  const [profileModalVisible, setProfileModalVisible] = useState(false);
+  const [profileList, setProfileList] = useState<Profile[]>([]);
+  const [selectedProfileId, setSelectedProfileId] = useState<number | null>(null);
 
   React.useEffect(() => {
     if (rememberedPhone) {
@@ -58,10 +67,33 @@ const LoginScreen: React.FC = () => {
     setLoading(false);
 
     if (result.success) {
-      navigationRef.navigate('Dashboard' as never);
+      const userProfiles = result.profiles || [];
+      const loggedInUser = result.user || user;
+      const isTasker = loggedInUser?.userType?.toLowerCase() === 'tasker';
+      const hasMultipleProfiles = userProfiles.length > 1;
+
+      if (isTasker && hasMultipleProfiles) {
+        setProfileList(userProfiles);
+        setSelectedProfileId(userProfiles[0]?.id || null);
+        setProfileModalVisible(true);
+      } else {
+        navigation.navigate('Dashboard' as never);
+      }
     } else {
       setGlobalError(result.message || 'Invalid email address or password');
     }
+  };
+
+  const handleSelectProfile = (profile: Profile) => {
+    setSelectedProfileId(profile.id);
+    setActiveProfile(profile);
+    setProfileModalVisible(false);
+    navigation.navigate('Dashboard' as never);
+  };
+
+  const handleCancelProfileSelection = async () => {
+    setProfileModalVisible(false);
+    await logout();
   };
 
   return (
@@ -73,117 +105,190 @@ const LoginScreen: React.FC = () => {
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
       >
-        <View style={styles.card}>
-          <Text style={styles.title}>Welcome back</Text>
-          <Text style={styles.subtitle}>Sign in to your TaskerBuddy account</Text>
+        <ImageBackground
+          source={require('../assets/bg6.png')}
+          style={styles.bgImage}
+          resizeMode="cover"
+        >
+          <View style={styles.bgTint} />
 
-          {/* Username Field */}
-          <View style={styles.inputContainer}>
-            <Text style={styles.label}>USERNAME</Text>
-            <View style={[styles.inputWrapper, emailError ? styles.inputErrorBorder : null]}>
-              <Ionicons name="person-outline" size={20} color="#666" style={styles.inputIcon} />
-              <TextInput
-                style={styles.input}
-                placeholder="Enter your username"
-                placeholderTextColor="#666"
-                value={identifier}
-                onChangeText={(text) => {
-                  setIdentifier(text);
-                  setEmailError('');
-                }}
-                autoCapitalize="none"
-              />
+          <View style={styles.card}>
+            <Text style={styles.title}>Welcome back</Text>
+            <Text style={styles.subtitle}>Sign in to your TaskerBuddy account</Text>
+
+            {/* Username Field */}
+            <View style={styles.inputContainer}>
+              <Text style={styles.label}>USERNAME</Text>
+              <View style={[styles.inputWrapper, emailError ? styles.inputErrorBorder : null]}>
+                <Ionicons name="person-outline" size={20} color="#666" style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Enter your username"
+                  placeholderTextColor="#666"
+                  value={identifier}
+                  onChangeText={(text) => {
+                    setIdentifier(text);
+                    setEmailError('');
+                  }}
+                  autoCapitalize="none"
+                />
+              </View>
+              {emailError ? <Text style={styles.errorText}>{emailError}</Text> : null}
             </View>
-            {emailError ? <Text style={styles.errorText}>{emailError}</Text> : null}
-          </View>
 
-          {/* Password Field */}
-          <View style={styles.inputContainer}>
-            <Text style={styles.label}>PASSWORD</Text>
-            <View style={[styles.inputWrapper, passwordError ? styles.inputErrorBorder : null]}>
-              <Ionicons name="lock-closed-outline" size={20} color="#666" style={styles.inputIcon} />
-              <TextInput
-                style={styles.input}
-                placeholder="Enter your password"
-                placeholderTextColor="#666"
-                value={password}
-                onChangeText={(text) => {
-                  setPassword(text);
-                  setPasswordError('');
-                }}
-                secureTextEntry={!showPassword}
-                autoCapitalize="none"
-              />
-              <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIcon}>
-                <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={20} color="#666" />
+            {/* Password Field */}
+            <View style={styles.inputContainer}>
+              <Text style={styles.label}>PASSWORD</Text>
+              <View style={[styles.inputWrapper, passwordError ? styles.inputErrorBorder : null]}>
+                <Ionicons name="lock-closed-outline" size={20} color="#666" style={styles.inputIcon} />
+                <TextInput
+                  style={styles.input}
+                  placeholder="Enter your password"
+                  placeholderTextColor="#666"
+                  value={password}
+                  onChangeText={(text) => {
+                    setPassword(text);
+                    setPasswordError('');
+                  }}
+                  secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                />
+                <TouchableOpacity onPress={() => setShowPassword(!showPassword)} style={styles.eyeIcon}>
+                  <Ionicons name={showPassword ? "eye-off-outline" : "eye-outline"} size={20} color="#666" />
+                </TouchableOpacity>
+              </View>
+              {passwordError ? <Text style={styles.errorText}>{passwordError}</Text> : null}
+            </View>
+
+            {/* Remember Me & Forgot Password */}
+            <View style={styles.row}>
+              <TouchableOpacity
+                style={styles.checkboxRow}
+                onPress={() => setRememberMe(!rememberMe)}
+              >
+                <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>
+                  {rememberMe && <Ionicons name="checkmark" size={14} color="#000" />}
+                </View>
+                <Text style={styles.rememberText}>Remember me</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity onPress={() => navigation.navigate('ForgotPassword' as never)}>
+                <Text style={styles.forgotPassword}>Forgot password?</Text>
               </TouchableOpacity>
             </View>
-            {passwordError ? <Text style={styles.errorText}>{passwordError}</Text> : null}
-          </View>
 
-          {/* Remember Me & Forgot Password */}
-          <View style={styles.row}>
+            {/* Sign In Button */}
             <TouchableOpacity
-              style={styles.checkboxRow}
-              onPress={() => setRememberMe(!rememberMe)}
+              style={[styles.loginButton, loading && styles.loginButtonDisabled]}
+              onPress={handleLogin}
+              disabled={loading}
             >
-              <View style={[styles.checkbox, rememberMe && styles.checkboxChecked]}>
-                {rememberMe && <Ionicons name="checkmark" size={14} color="#000" />}
-              </View>
-              <Text style={styles.rememberText}>Remember me</Text>
+              <Text style={styles.loginButtonText}>
+                {loading ? 'Signing in...' : 'Sign in'}
+              </Text>
             </TouchableOpacity>
 
-            <TouchableOpacity onPress={() => navigationRef.navigate('ForgotPassword' as never)}>
-              <Text style={styles.forgotPassword}>Forgot password?</Text>
-            </TouchableOpacity>
+            <View style={styles.separatorContainer}>
+              <View style={styles.separatorLine} />
+              <Text style={styles.separatorText}>OR CONTINUE WITH</Text>
+              <View style={styles.separatorLine} />
+            </View>
+
+            <View style={styles.socialButtonsContainer}>
+              <TouchableOpacity style={styles.socialButton}>
+                <Ionicons name="logo-google" size={16} color="#FFF" style={styles.socialIcon} />
+                <Text style={styles.socialButtonText}>Google</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.socialButton}>
+                <Ionicons name="logo-apple" size={16} color="#FFF" style={styles.socialIcon} />
+                <Text style={styles.socialButtonText}>Apple</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={styles.socialButton}>
+                <Ionicons name="logo-twitter" size={16} color="#FFF" style={styles.socialIcon} />
+                <Text style={styles.socialButtonText}>Twitter</Text>
+              </TouchableOpacity>
+            </View>
+
+            <View style={styles.footerContainer}>
+              <Text style={styles.footerText}>Don't have an account? </Text>
+              <TouchableOpacity onPress={() => {
+                const isFromPostJob = (route.params as any)?.fromPostJob;
+                if (isFromPostJob) {
+                  navigation.navigate('SignupClient' as never);
+                } else {
+                  navigation.navigate('Signup' as never);
+                }
+              }}>
+                <Text style={styles.signUpText}>Sign up free</Text>
+              </TouchableOpacity>
+            </View>
+
+            {/* Global Error */}
+            {globalError ? <FormMessage type="error" message={globalError} /> : null}
           </View>
-
-          {/* Sign In Button */}
-          <TouchableOpacity
-            style={[styles.loginButton, loading && styles.loginButtonDisabled]}
-            onPress={handleLogin}
-            disabled={loading}
-          >
-            <Text style={styles.loginButtonText}>
-              {loading ? 'Signing in...' : 'Sign in'}
-            </Text>
-          </TouchableOpacity>
-
-          <View style={styles.separatorContainer}>
-            <View style={styles.separatorLine} />
-            <Text style={styles.separatorText}>OR CONTINUE WITH</Text>
-            <View style={styles.separatorLine} />
-          </View>
-
-          <View style={styles.socialButtonsContainer}>
-            <TouchableOpacity style={styles.socialButton}>
-              <Ionicons name="logo-google" size={16} color="#FFF" style={styles.socialIcon} />
-              <Text style={styles.socialButtonText}>Google</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.socialButton}>
-              <Ionicons name="logo-apple" size={16} color="#FFF" style={styles.socialIcon} />
-              <Text style={styles.socialButtonText}>Apple</Text>
-            </TouchableOpacity>
-            <TouchableOpacity style={styles.socialButton}>
-              <Ionicons name="logo-twitter" size={16} color="#FFF" style={styles.socialIcon} />
-              <Text style={styles.socialButtonText}>Twitter</Text>
-            </TouchableOpacity>
-          </View>
-
-          <View style={styles.footerContainer}>
-            <Text style={styles.footerText}>Don't have an account? </Text>
-            <TouchableOpacity>
-              <Text style={styles.signUpText}>Sign up free</Text>
-            </TouchableOpacity>
-          </View>
-
-          {/* Global Error */}
-          {globalError ? <FormMessage type="error" message={globalError} /> : null}
-        </View>
-
-
+        </ImageBackground>
       </ScrollView>
+
+      {/* ── Select Profile Modal (when jobsPosted === 0) ── */}
+      <Modal visible={profileModalVisible} transparent={true} animationType="fade">
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalCard}>
+            {/* Top avatar icon */}
+            <View style={styles.modalIconCircle}>
+              <Ionicons name="person" size={26} color="#9CA3AF" />
+            </View>
+
+            {/* Title & Subtitle */}
+            <Text style={styles.modalTitle}>Select Profile</Text>
+            <Text style={styles.modalSubtitle}>Choose the profile you want to continue with</Text>
+
+            {/* Profiles List */}
+            <View style={styles.profilesList}>
+              {profileList.map((p) => {
+                const isSelected = selectedProfileId === p.id;
+                const initial = p.profileName
+                  ? p.profileName.charAt(0).toUpperCase()
+                  : (p.profileCategory ? p.profileCategory.charAt(0).toUpperCase() : 'P');
+                const displayName = p.profileName || p.profileCategory || 'Default Profile';
+
+                return (
+                  <TouchableOpacity
+                    key={p.id}
+                    style={[styles.profileCard, isSelected && styles.profileCardActive]}
+                    activeOpacity={0.8}
+                    onPress={() => handleSelectProfile(p)}
+                  >
+                    <View style={[styles.profileInitialBadge, isSelected && styles.profileInitialBadgeActive]}>
+                      <Text style={[styles.profileInitialText, isSelected && styles.profileInitialTextActive]}>
+                        {initial}
+                      </Text>
+                    </View>
+                    <Text style={[styles.profileNameText, isSelected && styles.profileNameTextActive]}>
+                      {displayName}
+                    </Text>
+                    <Ionicons
+                      name="arrow-forward"
+                      size={18}
+                      color={isSelected ? '#F4C430' : '#4B5563'}
+                    />
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {/* Cancel Button */}
+            <TouchableOpacity
+              style={styles.modalCancelBtn}
+              activeOpacity={0.8}
+              onPress={handleCancelProfileSelection}
+            >
+              <Text style={styles.modalCancelBtnText}>Cancel</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
     </KeyboardAvoidingView>
   );
 };
@@ -195,15 +300,23 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
+  },
+  bgImage: {
+    flexGrow: 1,
     justifyContent: 'center',
-    padding: 24,
+    padding: 16,
+  },
+  bgTint: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: 'rgba(10,10,5,0.82)',
   },
   card: {
-    backgroundColor: 'rgba(19, 19, 19, 0.9)',
-    borderRadius: 40,
-    padding: 32,
+    backgroundColor: '#0a0e08fb',
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: 'rgba(255, 255, 255, 0.05)',
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    paddingVertical: 36,
+    paddingHorizontal: 28,
   },
   title: {
     fontSize: 32,
@@ -365,6 +478,123 @@ const styles = StyleSheet.create({
   },
   signUpText: {
     color: themeColors.primary,
+    fontSize: 14,
+    fontWeight: '600',
+  },
+
+  // ── Profile Selection Modal Styles ──
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0, 0, 0, 0.78)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: 24,
+  },
+  modalCard: {
+    backgroundColor: '#0c1208',
+    borderRadius: 24,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    padding: 24,
+    width: '100%',
+    maxWidth: 340,
+    alignItems: 'center',
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 10 },
+    shadowOpacity: 0.6,
+    shadowRadius: 20,
+    elevation: 10,
+  },
+  modalIconCircle: {
+    width: 54,
+    height: 54,
+    borderRadius: 27,
+    backgroundColor: 'rgba(244, 196, 48, 0.10)',
+    borderWidth: 1,
+    borderColor: 'rgba(244, 196, 48, 0.25)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginBottom: 16,
+  },
+  modalTitle: {
+    fontSize: 22,
+    fontWeight: '800',
+    color: '#FFFFFF',
+    fontFamily: Platform.OS === 'ios' ? 'Georgia' : 'serif',
+    marginBottom: 6,
+    textAlign: 'center',
+  },
+  modalSubtitle: {
+    fontSize: 13,
+    color: '#9CA3AF',
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+  profilesList: {
+    width: '100%',
+    gap: 10,
+    marginBottom: 18,
+  },
+  profileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#12180e',
+    borderRadius: 16,
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.07)',
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+  },
+  profileCardActive: {
+    backgroundColor: '#181e13',
+    borderColor: '#F4C430',
+    borderWidth: 1.5,
+  },
+  profileInitialBadge: {
+    width: 38,
+    height: 38,
+    borderRadius: 19,
+    backgroundColor: 'rgba(244, 196, 48, 0.12)',
+    borderWidth: 1,
+    borderColor: 'rgba(244, 196, 48, 0.22)',
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginRight: 14,
+  },
+  profileInitialBadgeActive: {
+    backgroundColor: '#F4C430',
+    borderColor: '#F4C430',
+  },
+  profileInitialText: {
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#F4C430',
+  },
+  profileInitialTextActive: {
+    color: '#131313',
+  },
+  profileNameText: {
+    flex: 1,
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#FFFFFF',
+  },
+  profileNameTextActive: {
+    color: '#F4C430',
+    fontWeight: '700',
+  },
+  modalCancelBtn: {
+    width: '100%',
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: '#12180e',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.08)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalCancelBtnText: {
+    color: '#9CA3AF',
     fontSize: 14,
     fontWeight: '600',
   },

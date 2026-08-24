@@ -2,6 +2,7 @@ export const ENDPOINTS = {
     AUTH: {
         LOGIN: '/User/login',
         FORGOT_PASSWORD: '/User/forgot-password',
+        REGISTER: '/User/register',
     },
     USER: {
         USER_TYPES: '/User/user-types',
@@ -10,6 +11,8 @@ export const ENDPOINTS = {
         PROFILE: '/UserProfile/profile',
         BASIC_PROFILE: '/UserProfile/basic-profile',
         CREATE_TASKER_PROFILE: '/UserProfile/create-tasker-profile',
+        CREATE: '/UserProfile/create',
+        GET_ALL: '/UserProfile/profiles',
     },
     TASK: {
         EXPERIENCE_LEVELS: '/Task/experience-levels',
