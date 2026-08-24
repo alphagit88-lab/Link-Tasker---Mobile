@@ -8,6 +8,7 @@ import DashboardScreen from '../screens/DashboardScreen';
 import ProfileScreen from '../screens/ProfileScreen';
 import SignupScreen from '../screens/SignupScreen';
 import SignupClientScreen from '../screens/SignupClientScreen';
+import PostJobScreen from '../screens/PostJobScreen';
 import { navigationRef } from './navigationRef';
 
 const Stack = createNativeStackNavigator();
@@ -23,6 +24,7 @@ const AppNavigator: React.FC = () => {
         <Stack.Screen name="Profile" component={ProfileScreen} />
         <Stack.Screen name="Signup" component={SignupScreen} />
         <Stack.Screen name="SignupClient" component={SignupClientScreen} />
+        <Stack.Screen name="PostJob" component={PostJobScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

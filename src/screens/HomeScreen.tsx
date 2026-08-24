@@ -20,7 +20,7 @@ const themeColors = {
 
 const HomeScreen = () => {
   const navigation = useNavigation<any>();
-  const { user } = useAuth();
+  const { user, activeProfile } = useAuth();
 
   return (
     <View style={styles.container}>
@@ -52,7 +52,17 @@ const HomeScreen = () => {
 
           <TouchableOpacity
             style={styles.heroPrimaryBtn}
-            onPress={() => navigation.navigate('Login', { fromPostJob: true as never })}
+            onPress={() => {
+              if (user) {
+                if (activeProfile?.profileCategory?.toLowerCase() === 'tasker') {
+                  navigation.navigate('Login', { fromPostJob: true as never });
+                } else {
+                  navigation.navigate('PostJob' as never);
+                }
+              } else {
+                navigation.navigate('Login', { fromPostJob: true as never });
+              }
+            }}
             activeOpacity={0.85}
           >
             <Text style={styles.heroPrimaryBtnText}>Post a Job</Text>
@@ -285,7 +295,17 @@ const HomeScreen = () => {
       <View style={styles.bottomBar}>
         <TouchableOpacity
           style={styles.bottomBarGold}
-          onPress={() => navigation.navigate('Login', { fromPostJob: true as never })}
+          onPress={() => {
+            if (user) {
+              if (activeProfile?.profileCategory?.toLowerCase() === 'tasker') {
+                navigation.navigate('Login', { fromPostJob: true as never });
+              } else {
+                navigation.navigate('PostJob' as never);
+              }
+            } else {
+              navigation.navigate('Login', { fromPostJob: true as never });
+            }
+          }}
           activeOpacity={0.85}
         >
           <Text style={styles.bottomBarGoldText}>Post a Job</Text>

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { View, Text, TouchableOpacity, StyleSheet, Modal, SafeAreaView } from 'react-native';
+import { View, Text, TouchableOpacity, StyleSheet, Modal, SafeAreaView, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation, useRoute } from '@react-navigation/native';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -26,7 +26,8 @@ const Header: React.FC<HeaderProps> = ({ showAvatar = false }) => {
   const route = useRoute();
   const { user, profiles, activeProfile, setActiveProfile, logout } = useAuth();
 
-  const isHomeActive = route.name === 'Home';
+  const isHomeActive = route.name === 'Dashboard';
+  const isProfileActive = route.name === 'Profile';
 
   const initials = user?.name
     ? user.name.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase()
@@ -42,16 +43,20 @@ const Header: React.FC<HeaderProps> = ({ showAvatar = false }) => {
   return (
     <>
       <View style={styles.header}>
-        <Text style={styles.headerLogo}>TaskerBuddy</Text>
+        <TouchableOpacity activeOpacity={0.8} onPress={() => navigation.navigate('Home')}>
+          <Text style={styles.headerLogo}>TaskerBuddy</Text>
+        </TouchableOpacity>
         <View style={styles.headerActions}>
           {showAvatar && (
-            <TouchableOpacity
-              style={styles.avatarCircle}
-              activeOpacity={0.7}
-              onPress={() => setAvatarMenuOpen(true)}
-            >
-              <Text style={styles.avatarText}>{initials}</Text>
-            </TouchableOpacity>
+            <View style={styles.avatarContainer}>
+              <TouchableOpacity
+                style={styles.avatarCircle}
+                activeOpacity={0.7}
+                onPress={() => setAvatarMenuOpen(true)}
+              >
+                <Text style={styles.avatarText}>{initials}</Text>
+              </TouchableOpacity>
+            </View>
           )}
           <TouchableOpacity style={styles.headerRight} activeOpacity={0.7} onPress={() => setMenuOpen(true)}>
             <MenuIcon />
@@ -88,7 +93,7 @@ const Header: React.FC<HeaderProps> = ({ showAvatar = false }) => {
               activeOpacity={0.7}
               onPress={() => {
                 setAvatarMenuOpen(false);
-                setSwitchProfileTab('provider');
+                setSwitchProfileTab(activeProfile?.profileCategory?.toLowerCase() === 'tasker' ? 'worker' : 'provider');
                 setSwitchProfileOpen(true);
               }}
             >
@@ -136,45 +141,47 @@ const Header: React.FC<HeaderProps> = ({ showAvatar = false }) => {
             {isTaskerUser ? (
               // ── Tasker: flat list of all worker profiles, no tabs ──
               <>
-                <View style={styles.switchProfileList}>
-                  {workerProfiles.length > 0 ? (
-                    workerProfiles.map((wp) => (
-                      <TouchableOpacity
-                        key={wp.id}
-                        style={[styles.switchProfileItem, activeProfile?.id === wp.id && styles.switchProfileItemActive]}
-                        activeOpacity={0.8}
-                        onPress={() => {
-                          setActiveProfile(wp);
-                          setSwitchProfileOpen(false);
-                          navigation.navigate('Dashboard');
-                        }}
-                      >
-                        <View style={styles.switchProfileAvatar}>
-                          <Text style={styles.switchProfileAvatarText}>
-                            {getProfileInitial(wp.profileName)}
-                          </Text>
-                        </View>
-                        <View style={styles.switchProfileInfo}>
-                          <Text style={styles.switchProfileName}>{wp.profileName}</Text>
-                          <Text style={styles.switchProfileRole}>
-                            {activeProfile?.id === wp.id ? 'ACTIVE WORKER' : 'WORKER PROFILE'}
-                          </Text>
-                        </View>
-                        {activeProfile?.id === wp.id ? (
-                          <View style={styles.switchProfileActiveBadge}>
-                            <Text style={styles.switchProfileActiveBadgeText}>Active</Text>
+                <ScrollView style={{ maxHeight: 240, marginBottom: 18 }}>
+                  <View style={styles.switchProfileList}>
+                    {workerProfiles.length > 0 ? (
+                      workerProfiles.map((wp) => (
+                        <TouchableOpacity
+                          key={wp.id}
+                          style={[styles.switchProfileItem, activeProfile?.id === wp.id && styles.switchProfileItemActive]}
+                          activeOpacity={0.8}
+                          onPress={() => {
+                            setActiveProfile(wp);
+                            setSwitchProfileOpen(false);
+                            navigation.navigate('Dashboard');
+                          }}
+                        >
+                          <View style={styles.switchProfileAvatar}>
+                            <Text style={styles.switchProfileAvatarText}>
+                              {getProfileInitial(wp.profileName)}
+                            </Text>
                           </View>
-                        ) : (
-                          <Ionicons name="arrow-forward" size={18} color="#9CA3AF" />
-                        )}
-                      </TouchableOpacity>
-                    ))
-                  ) : (
-                    <View style={styles.switchEmptyBox}>
-                      <Text style={styles.switchEmptyText}>No worker profiles</Text>
-                    </View>
-                  )}
-                </View>
+                          <View style={styles.switchProfileInfo}>
+                            <Text style={styles.switchProfileName}>{wp.profileName}</Text>
+                            <Text style={styles.switchProfileRole}>
+                              {activeProfile?.id === wp.id ? 'ACTIVE WORKER' : 'WORKER PROFILE'}
+                            </Text>
+                          </View>
+                          {activeProfile?.id === wp.id ? (
+                            <View style={styles.switchProfileActiveBadge}>
+                              <Text style={styles.switchProfileActiveBadgeText}>Active</Text>
+                            </View>
+                          ) : (
+                            <Ionicons name="arrow-forward" size={18} color="#9CA3AF" />
+                          )}
+                        </TouchableOpacity>
+                      ))
+                    ) : (
+                      <View style={styles.switchEmptyBox}>
+                        <Text style={styles.switchEmptyText}>No worker profiles</Text>
+                      </View>
+                    )}
+                  </View>
+                </ScrollView>
 
                 {/* Footer */}
                 <TouchableOpacity
@@ -241,67 +248,31 @@ const Header: React.FC<HeaderProps> = ({ showAvatar = false }) => {
                 </View>
 
                 {/* Profile List */}
-                <View style={styles.switchProfileList}>
-                  {switchProfileTab === 'provider' ? (
-                    providerProfile ? (
-                      <TouchableOpacity
-                        style={[styles.switchProfileItem, styles.switchProfileItemActive]}
-                        activeOpacity={0.8}
-                        onPress={() => {
-                          setActiveProfile(providerProfile);
-                          setSwitchProfileOpen(false);
-                          navigation.navigate('Dashboard');
-                        }}
-                      >
-                        <View style={styles.switchProfileAvatar}>
-                          <Text style={styles.switchProfileAvatarText}>
-                            {getProfileInitial(providerProfile.profileName)}
-                          </Text>
-                        </View>
-                        <View style={styles.switchProfileInfo}>
-                          <Text style={styles.switchProfileName}>{providerProfile.profileName}</Text>
-                          <Text style={styles.switchProfileRole}>
-                            {activeProfile?.id === providerProfile.id ? 'ACTIVE PROVIDER' : 'PROVIDER PROFILE'}
-                          </Text>
-                        </View>
-                        {activeProfile?.id === providerProfile.id ? (
-                          <View style={styles.switchProfileActiveBadge}>
-                            <Text style={styles.switchProfileActiveBadgeText}>Active</Text>
-                          </View>
-                        ) : (
-                          <Ionicons name="arrow-forward" size={18} color="#9CA3AF" />
-                        )}
-                      </TouchableOpacity>
-                    ) : (
-                      <View style={styles.switchEmptyBox}>
-                        <Text style={styles.switchEmptyText}>No provider profile found.</Text>
-                      </View>
-                    )
-                  ) : (
-                    workerProfiles.length > 0 ? (
-                      workerProfiles.map((wp) => (
+                <ScrollView style={{ maxHeight: 240, marginBottom: 18 }}>
+                  <View style={styles.switchProfileList}>
+                    {switchProfileTab === 'provider' ? (
+                      providerProfile ? (
                         <TouchableOpacity
-                          key={wp.id}
-                          style={[styles.switchProfileItem, activeProfile?.id === wp.id && styles.switchProfileItemActive]}
+                          style={[styles.switchProfileItem, styles.switchProfileItemActive]}
                           activeOpacity={0.8}
                           onPress={() => {
-                            setActiveProfile(wp);
+                            setActiveProfile(providerProfile);
                             setSwitchProfileOpen(false);
                             navigation.navigate('Dashboard');
                           }}
                         >
                           <View style={styles.switchProfileAvatar}>
                             <Text style={styles.switchProfileAvatarText}>
-                              {getProfileInitial(wp.profileName)}
+                              {getProfileInitial(providerProfile.profileName)}
                             </Text>
                           </View>
                           <View style={styles.switchProfileInfo}>
-                            <Text style={styles.switchProfileName}>{wp.profileName}</Text>
+                            <Text style={styles.switchProfileName}>{providerProfile.profileName}</Text>
                             <Text style={styles.switchProfileRole}>
-                              {activeProfile?.id === wp.id ? 'ACTIVE WORKER' : 'WORKER PROFILE'}
+                              {activeProfile?.id === providerProfile.id ? 'ACTIVE PROVIDER' : `${providerProfile.jobsPosted || 0} JOBS POSTED`}
                             </Text>
                           </View>
-                          {activeProfile?.id === wp.id ? (
+                          {activeProfile?.id === providerProfile.id ? (
                             <View style={styles.switchProfileActiveBadge}>
                               <Text style={styles.switchProfileActiveBadgeText}>Active</Text>
                             </View>
@@ -309,14 +280,52 @@ const Header: React.FC<HeaderProps> = ({ showAvatar = false }) => {
                             <Ionicons name="arrow-forward" size={18} color="#9CA3AF" />
                           )}
                         </TouchableOpacity>
-                      ))
+                      ) : (
+                        <View style={styles.switchEmptyBox}>
+                          <Text style={styles.switchEmptyText}>No provider profile</Text>
+                        </View>
+                      )
                     ) : (
-                      <View style={styles.switchEmptyBox}>
-                        <Text style={styles.switchEmptyText}>No worker profiles</Text>
-                      </View>
-                    )
-                  )}
-                </View>
+                      workerProfiles.length > 0 ? (
+                        workerProfiles.map((wp) => (
+                          <TouchableOpacity
+                            key={wp.id}
+                            style={[styles.switchProfileItem, activeProfile?.id === wp.id && styles.switchProfileItemActive]}
+                            activeOpacity={0.8}
+                            onPress={() => {
+                              setActiveProfile(wp);
+                              setSwitchProfileOpen(false);
+                              navigation.navigate('Dashboard');
+                            }}
+                          >
+                            <View style={styles.switchProfileAvatar}>
+                              <Text style={styles.switchProfileAvatarText}>
+                                {getProfileInitial(wp.profileName)}
+                              </Text>
+                            </View>
+                            <View style={styles.switchProfileInfo}>
+                              <Text style={styles.switchProfileName}>{wp.profileName}</Text>
+                              <Text style={styles.switchProfileRole}>
+                                {activeProfile?.id === wp.id ? 'ACTIVE WORKER' : 'WORKER PROFILE'}
+                              </Text>
+                            </View>
+                            {activeProfile?.id === wp.id ? (
+                              <View style={styles.switchProfileActiveBadge}>
+                                <Text style={styles.switchProfileActiveBadgeText}>Active</Text>
+                              </View>
+                            ) : (
+                              <Ionicons name="arrow-forward" size={18} color="#9CA3AF" />
+                            )}
+                          </TouchableOpacity>
+                        ))
+                      ) : (
+                        <View style={styles.switchEmptyBox}>
+                          <Text style={styles.switchEmptyText}>No worker profiles</Text>
+                        </View>
+                      )
+                    )}
+                  </View>
+                </ScrollView>
 
                 {/* Footer Buttons */}
                 <TouchableOpacity
@@ -350,7 +359,9 @@ const Header: React.FC<HeaderProps> = ({ showAvatar = false }) => {
         <SafeAreaView style={styles.modalContainer}>
           {/* Modal Header */}
           <View style={[styles.header, styles.modalHeader]}>
-            <Text style={styles.headerLogo}>TaskerBuddy</Text>
+            <TouchableOpacity activeOpacity={0.8} onPress={() => { setMenuOpen(false); navigation.navigate('Home'); }}>
+              <Text style={styles.headerLogo}>TaskerBuddy</Text>
+            </TouchableOpacity>
             <TouchableOpacity
               style={styles.closeButton}
               activeOpacity={0.7}
@@ -362,53 +373,98 @@ const Header: React.FC<HeaderProps> = ({ showAvatar = false }) => {
 
           {/* Menu Items */}
           <View style={styles.menuContent}>
-            <TouchableOpacity
-              style={[styles.menuItem, isHomeActive && styles.menuItemSelected]}
-              onPress={() => {
-                setMenuOpen(false);
-                if (!isHomeActive) navigation.navigate('Home');
-              }}
-            >
-              <Text style={[styles.menuItemText, isHomeActive && styles.menuItemTextSelected]}>Home</Text>
-            </TouchableOpacity>
+            {user ? (
+              <>
+                <TouchableOpacity
+                  style={[styles.menuItem, isHomeActive && styles.menuItemSelected]}
+                  onPress={() => {
+                    setMenuOpen(false);
+                    navigation.navigate('Dashboard');
+                  }}
+                >
+                  <Text style={[styles.menuItemText, isHomeActive && styles.menuItemTextSelected]}>Home</Text>
+                </TouchableOpacity>
 
-            <TouchableOpacity style={styles.menuItem}>
-              <Text style={styles.menuItemText}>My Jobs</Text>
-            </TouchableOpacity>
+                <TouchableOpacity style={styles.menuItem}>
+                  <Text style={styles.menuItemText}>My Jobs</Text>
+                </TouchableOpacity>
 
-            <TouchableOpacity style={styles.menuItem}>
-              <Text style={styles.menuItemText}>Browse Workers</Text>
-            </TouchableOpacity>
+                {activeProfile?.profileCategory?.toLowerCase() === 'tasker' ? (
+                  <>
+                    <TouchableOpacity style={styles.menuItem}>
+                      <Text style={styles.menuItemText}>Browse Jobs</Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity style={styles.menuItem}>
+                      <Text style={styles.menuItemText}>My Earnings</Text>
+                    </TouchableOpacity>
+                  </>
+                ) : (
+                  <TouchableOpacity style={styles.menuItem}>
+                    <Text style={styles.menuItemText}>Browse Workers</Text>
+                  </TouchableOpacity>
+                )}
 
-            <TouchableOpacity style={styles.menuItem}>
-              <Text style={styles.menuItemText}>My Profile</Text>
-            </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.menuItem, isProfileActive && styles.menuItemSelected]}
+                  onPress={() => {
+                    setMenuOpen(false);
+                    navigation.navigate('Profile');
+                  }}
+                >
+                  <Text style={[styles.menuItemText, isProfileActive && styles.menuItemTextSelected]}>My Profile</Text>
+                </TouchableOpacity>
+              </>
+            ) : (
+              <>
+                <TouchableOpacity
+                  style={styles.menuItem}
+                  onPress={() => {
+                    setMenuOpen(false);
+                    navigation.navigate('Login', { fromPostJob: true as never });
+                  }}
+                >
+                  <Text style={styles.menuItemText}>Post a Job</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.menuItem}>
+                  <Text style={styles.menuItemText}>Browse Service Providers</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity style={styles.menuItem}>
+                  <Text style={styles.menuItemText}>How it Works</Text>
+                </TouchableOpacity>
+              </>
+            )}
           </View>
 
           {/* Footer (Sign In / Sign Out) */}
           <View style={styles.menuFooter}>
-            <TouchableOpacity
-              style={styles.postJobBtn}
-              activeOpacity={0.8}
-              onPress={() => {
-                setMenuOpen(false);
-                navigation.navigate('Login', { fromPostJob: true as never });
-              }}
-            >
-              <Text style={styles.postJobText}>+ Post a Job</Text>
-            </TouchableOpacity>
             {user ? (
-              <TouchableOpacity
-                style={styles.signOutBtn}
-                onPress={async () => {
-                  setMenuOpen(false);
-                  await logout();
-                  navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
-                }}
-              >
-                <Ionicons name="log-out-outline" size={20} color="#fb923c" style={{ marginRight: 10 }} />
-                <Text style={styles.signOutText}>Sign Out</Text>
-              </TouchableOpacity>
+              <>
+                {activeProfile?.profileCategory?.toLowerCase() !== 'tasker' && (
+                  <TouchableOpacity
+                    style={styles.postJobBtn}
+                    activeOpacity={0.8}
+                    onPress={() => {
+                      setMenuOpen(false);
+                      navigation.navigate('PostJob');
+                    }}
+                  >
+                    <Text style={styles.postJobText}>+ Post a Job</Text>
+                  </TouchableOpacity>
+                )}
+                <TouchableOpacity
+                  style={styles.signOutBtn}
+                  onPress={async () => {
+                    setMenuOpen(false);
+                    await logout();
+                    navigation.reset({ index: 0, routes: [{ name: 'Login' }] });
+                  }}
+                >
+                  <Ionicons name="log-out-outline" size={20} color="#fb923c" style={{ marginRight: 10 }} />
+                  <Text style={styles.signOutText}>Sign Out</Text>
+                </TouchableOpacity>
+              </>
             ) : (
               <TouchableOpacity
                 style={[styles.signOutBtn]}
@@ -461,10 +517,18 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 10,
   },
+  avatarContainer: {
+    width: 41,
+    height: 41,
+    padding: 3,
+    borderRadius: 22,
+    borderWidth: 1,
+    borderColor: '#ffffff1a',
+  },
   avatarCircle: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: '100%',
+    height: '100%',
+    borderRadius: 22,
     backgroundColor: '#F4C430',
     justifyContent: 'center',
     alignItems: 'center',
@@ -732,7 +796,7 @@ const styles = StyleSheet.create({
 
   // Empty State
   switchEmptyBox: {
-    paddingVertical: 5,
+    paddingVertical: 25,
     paddingHorizontal: 12,
     borderWidth: 1,
     borderStyle: 'dashed',
@@ -747,7 +811,6 @@ const styles = StyleSheet.create({
 
   // Profile List
   switchProfileList: {
-    marginBottom: 16,
     gap: 10,
   },
   switchProfileItem: {

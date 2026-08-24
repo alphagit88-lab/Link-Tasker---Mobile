@@ -17,6 +17,10 @@ export const ENDPOINTS = {
     TASK: {
         EXPERIENCE_LEVELS: '/Task/experience-levels',
         BY_CATEGORY: '/Task/by-category',
+        BY_JOBTYPE: '/Task/by-jobtype',
+        TASK_TYPES: '/Task/task-types',
+        PRICING_OPTIONS: '/Task/pricing-options',
+        CREATE: '/Task',
     },
     DASHBOARD: {
         STATS: '/Dashboard/stats',

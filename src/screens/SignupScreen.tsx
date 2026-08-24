@@ -12,6 +12,8 @@ import {
   ImageBackground,
   Image,
   PanResponder,
+  KeyboardAvoidingView,
+  Modal,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
@@ -97,7 +99,7 @@ const BottomProgressBar: React.FC<{ step: number, totalSteps: number }> = ({ ste
 // ─── Main Screen ──────────────────────────────────────────────────────
 const SignupScreen: React.FC = () => {
   const navigation = useNavigation<any>();
-  const { user, activeProfile, setActiveProfile, refreshProfiles } = useAuth();
+  const { user, activeProfile, setActiveProfile, updateProfiles } = useAuth();
 
   // Determine existing worker profile id (to pre-fill)
   const workerProfileId = activeProfile?.id || null;
@@ -112,6 +114,11 @@ const SignupScreen: React.FC = () => {
   const showMessage = (message: string, type: 'error' | 'success' = 'error') => {
     setFloatingMsg({ message, type });
   };
+
+  const [showSuccessModal, setShowSuccessModal] = useState(false);
+  const [newProfileId, setNewProfileId] = useState<number | null>(null);
+  const [newProfileName, setNewProfileName] = useState('');
+  const [newProfileData, setNewProfileData] = useState<any>(null);
 
   // Form data lookup
   const [categories, setCategories] = useState<Category[]>([]);
@@ -145,6 +152,11 @@ const SignupScreen: React.FC = () => {
   const [idUrls, setIdUrls] = useState<string[]>([]);
   const [profilePhotoUrls, setProfilePhotoUrls] = useState<string[]>([]);
 
+  // Raw file URIs for uploading as FormData
+  const [idUris, setIdUris] = useState<string[]>([]);
+  const [profilePhotoUris, setProfilePhotoUris] = useState<string[]>([]);
+  const [certificateUris, setCertificateUris] = useState<string[]>([]);
+
   const pickImage = async (type: 'id' | 'photo' | 'certificate') => {
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ImagePicker.MediaTypeOptions.Images,
@@ -152,14 +164,41 @@ const SignupScreen: React.FC = () => {
       base64: true,
     });
 
-    if (!result.canceled && result.assets[0].base64) {
-      const dataUri = `data:image/jpeg;base64,${result.assets[0].base64}`;
+    if (!result.canceled && result.assets[0].base64 && result.assets[0].uri) {
+      const asset = result.assets[0];
+      
+      // Validation for profile photo
+      if (type === 'photo') {
+        const isJpgOrPng = 
+          asset.mimeType === 'image/jpeg' || 
+          asset.mimeType === 'image/png' || 
+          asset.uri.toLowerCase().endsWith('.jpg') || 
+          asset.uri.toLowerCase().endsWith('.jpeg') || 
+          asset.uri.toLowerCase().endsWith('.png');
+          
+        if (!isJpgOrPng) {
+          showMessage('Profile photo must be JPG or PNG format.', 'error');
+          return;
+        }
+        
+        if (asset.width < 400 || asset.height < 400) {
+          showMessage('Profile photo must be at least 400x400 pixels.', 'error');
+          return;
+        }
+      }
+
+      const dataUri = `data:image/jpeg;base64,${asset.base64}`;
+      const fileUri = asset.uri;
+      
       if (type === 'id') {
         setIdUrls(prev => [...prev, dataUri]);
+        setIdUris(prev => [...prev, fileUri]);
       } else if (type === 'photo') {
-        setProfilePhotoUrls(prev => [...prev, dataUri]);
+        setProfilePhotoUrls([dataUri]);
+        setProfilePhotoUris([fileUri]);
       } else {
         setCertificateUrls(prev => [...prev, dataUri]);
+        setCertificateUris(prev => [...prev, fileUri]);
       }
     }
   };
@@ -269,15 +308,13 @@ const SignupScreen: React.FC = () => {
             if (d.firstName) setFirstName(d.firstName);
             if (d.lastName) setMiddleName(d.lastName);
             if (d.businessName) setBusinessName(d.businessName);
-            if (d.phone) setPhone(d.phone);
+            if (d.businessPhoneNumber) setPhone(d.businessPhoneNumber);
             if (d.email) setEmail(d.email);
             if (d.location) setLocation(d.location);
             if (d.city) setCity(d.city);
             if (d.state) setState(d.state);
             if (d.latitude) setLatitude(d.latitude);
             if (d.longitude) setLongitude(d.longitude);
-            if (d.taskCategoryId) setSelectedCategoryId(d.taskCategoryId);
-            if (d.jobTypeIds) setSelectedJobTypeIds(d.jobTypeIds);
             if (d.yearsOfExperience) setExperienceLevelId(d.yearsOfExperience <= 1 ? 1 : d.yearsOfExperience <= 2 ? 2 : d.yearsOfExperience <= 5 ? 3 : d.yearsOfExperience <= 10 ? 4 : 5);
             if (d.certificateUrls) setCertificateUrls(d.certificateUrls);
             if (d.idUrls) setIdUrls(d.idUrls);
@@ -473,18 +510,68 @@ const SignupScreen: React.FC = () => {
       const endpoint = isSignupFlow ? ENDPOINTS.USER_PROFILE.CREATE : ENDPOINTS.USER_PROFILE.CREATE_TASKER_PROFILE;
       const res = await api.post(endpoint, payload);
       if (res.success) {
-        const msg = (res.data as any)?.message || `Your ${isSignupFlow ? 'account' : 'worker profile'} has been created successfully.`;
-        showMessage(msg, 'success');
         if (isSignupFlow) {
+          const msg = (res.data as any)?.message || `Your account has been created successfully.`;
+          showMessage(msg, 'success');
           setTimeout(() => navigation.navigate('Login' as never), 2500);
         } else {
-          const newProfileId = (res.data as any)?.profileId;
-          const updatedProfiles = await refreshProfiles();
-          if (newProfileId) {
-            const newProfile = updatedProfiles.find(p => p.id === newProfileId);
-            if (newProfile) setActiveProfile(newProfile);
+          // Handle tasker profile creation
+          const profileId = (res.data as any)?.allProfiles?.taskers?.[0]?.id || (res.data as any)?.profileId;
+          const allProfiles = (res.data as any)?.allProfiles;
+
+          if (allProfiles) {
+            // Update auth context with new profiles list (providers first)
+            const combined = [...(allProfiles.providers || []), ...(allProfiles.taskers || [])];
+            await updateProfiles(combined);
+
+            // Find the newly created profile
+            const createdProfile = combined.find((p: any) => p.id === profileId);
+            if (createdProfile) {
+              setNewProfileId(profileId);
+              setNewProfileName(createdProfile.profileName);
+              setNewProfileData(createdProfile);
+            }
           }
-          setTimeout(() => navigation.navigate('Dashboard' as never), 2500);
+
+          // Upload docs in background
+          if (profileId) {
+            const uploadedDocs: any[] = [];
+            const uploadFile = async (uri: string, type: string) => {
+              const formData = new FormData();
+              formData.append('file', {
+                uri,
+                name: `file-${Date.now()}.png`,
+                type: 'image/png'
+              } as any);
+
+              try {
+                const uploadRes = await api.post<any>(`/UserProfile/upload?profileId=${profileId}&type=${type}`, formData);
+                if (uploadRes.success && uploadRes.data?.url) {
+                  uploadedDocs.push({ documentType: type, fileUrl: uploadRes.data.url });
+                }
+              } catch (err) {
+                console.error(`Upload error for ${type}:`, err);
+              }
+            };
+
+            // Upload id docs
+            for (const uri of idUris) { await uploadFile(uri, 'id'); }
+            // Upload certs
+            for (const uri of certificateUris) { await uploadFile(uri, 'cert'); }
+            // Upload profile photo
+            for (const uri of profilePhotoUris) { await uploadFile(uri, 'photo'); }
+
+            // Save documents
+            if (uploadedDocs.length > 0) {
+              await api.post('/UserProfile/save-documents', {
+                userProfileId: profileId,
+                documents: uploadedDocs
+              });
+            }
+          }
+
+          setSubmitting(false);
+          setShowSuccessModal(true);
         }
       } else {
         const errMsg = res.message || `Failed to create ${isSignupFlow ? 'account' : 'worker profile'}. Please try again.`;
@@ -512,7 +599,7 @@ const SignupScreen: React.FC = () => {
   const selectedExpName = experienceLevels.find(e => e.id === experienceLevelId)?.name || '';
 
   return (
-    <View style={styles.root}>
+    <KeyboardAvoidingView style={styles.root} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Header showAvatar={!isSignupFlow} />
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent} showsVerticalScrollIndicator={false}>
         <ImageBackground
@@ -1008,12 +1095,50 @@ const SignupScreen: React.FC = () => {
         </ImageBackground>
       </ScrollView>
 
+      {/* Success Modal */}
+      <Modal
+        visible={showSuccessModal}
+        transparent
+        animationType="fade"
+      >
+        <View style={styles.modalOverlay}>
+          <View style={styles.modalContent}>
+            <Text style={styles.modalTitle}>Switch Profile?</Text>
+            <Text style={styles.modalSubtitle}>Worker profile created successfully</Text>
+            <Text style={styles.modalMessage}>Do you want to switch to <Text style={{ color: '#F4C430' }}>{newProfileName}</Text> profile now?</Text>
+            <View style={styles.modalActions}>
+              <TouchableOpacity
+                style={styles.modalBtnStay}
+                onPress={() => {
+                  setShowSuccessModal(false);
+                  navigation.navigate('Dashboard' as never);
+                }}
+              >
+                <Text style={styles.modalBtnStayText}>Stay</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={styles.modalBtnSwitch}
+                onPress={() => {
+                  if (newProfileData) {
+                    setActiveProfile(newProfileData);
+                  }
+                  setShowSuccessModal(false);
+                  navigation.navigate('Dashboard' as never);
+                }}
+              >
+                <Text style={styles.modalBtnSwitchText}>Switch</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
+
       <FloatingFormMessage
         message={floatingMsg?.message || null}
         type={floatingMsg?.type || 'error'}
         onClose={() => setFloatingMsg(null)}
       />
-    </View>
+    </KeyboardAvoidingView>
   );
 };
 
@@ -1467,6 +1592,71 @@ const styles = StyleSheet.create({
     backgroundColor: '#F4C430', alignItems: 'center', justifyContent: 'center',
   },
   nextBtnText: { color: '#131313', fontSize: 15, fontWeight: '700', textAlign: 'center', flexShrink: 1 },
+
+  // Modal Styles
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.7)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  modalContent: {
+    backgroundColor: '#0F120F',
+    borderRadius: 16,
+    padding: 24,
+    width: '85%',
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.05)',
+    alignItems: 'center',
+  },
+  modalTitle: {
+    color: '#FFF',
+    fontSize: 22,
+    fontWeight: '800',
+    marginBottom: 8,
+  },
+  modalSubtitle: {
+    color: '#9CA3AF',
+    fontSize: 13,
+    marginBottom: 20,
+  },
+  modalMessage: {
+    color: '#E5E7EB',
+    fontSize: 14,
+    textAlign: 'center',
+    marginBottom: 30,
+    lineHeight: 22,
+  },
+  modalActions: {
+    width: '100%',
+    gap: 12,
+  },
+  modalBtnStay: {
+    width: '100%',
+    paddingVertical: 14,
+    borderRadius: 40,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.1)',
+    backgroundColor: '#1E1E1E',
+    alignItems: 'center',
+  },
+  modalBtnStayText: {
+    color: '#9CA3AF',
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  modalBtnSwitch: {
+    width: '100%',
+    paddingVertical: 14,
+    borderRadius: 40,
+    backgroundColor: '#F4C430',
+    alignItems: 'center',
+  },
+  modalBtnSwitchText: {
+    color: '#131313',
+    fontSize: 15,
+    fontWeight: '700',
+  },
 });
 
 export default SignupScreen;

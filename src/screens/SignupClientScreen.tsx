@@ -331,11 +331,11 @@ const SignupClientScreen: React.FC = () => {
             {/* Social Buttons */}
             <View style={styles.socialButtonsContainer}>
               <TouchableOpacity style={styles.socialButton} activeOpacity={0.75}>
-                <Ionicons name="globe-outline" size={15} color="#38BDF8" style={styles.socialIcon} />
+                <Ionicons name="logo-google" size={15} color="#FFF" style={styles.socialIcon} />
                 <Text style={styles.socialButtonText}>Google</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.socialButton} activeOpacity={0.75}>
-                <Ionicons name="logo-apple" size={15} color="#EF4444" style={styles.socialIcon} />
+                <Ionicons name="logo-apple" size={15} color="#FFF" style={styles.socialIcon} />
                 <Text style={styles.socialButtonText}>Apple</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.socialButton} activeOpacity={0.75}>

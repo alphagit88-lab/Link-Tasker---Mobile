@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useCallback } from 'react';
 import {
   View,
   Text,
@@ -12,6 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
 import { useAuth } from '../contexts/AuthContext';
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import Header from '../components/Header';
 
 import { ENDPOINTS } from '../config/endpoints';
@@ -82,9 +83,10 @@ const QuickActionItem: React.FC<{
   icon: keyof typeof Ionicons.glyphMap;
   label: string;
   iconColor?: string;
-}> = ({ icon, label, iconColor = '#9CA3AF' }) => (
+  onPress?: () => void;
+}> = ({ icon, label, iconColor = '#9CA3AF', onPress }) => (
   <>
-    <TouchableOpacity style={styles.quickActionRow} activeOpacity={0.7}>
+    <TouchableOpacity style={styles.quickActionRow} activeOpacity={0.7} onPress={onPress}>
       <Ionicons name={icon} size={15} color={iconColor} />
       <Text style={styles.quickActionText}>{label}</Text>
     </TouchableOpacity>
@@ -131,6 +133,7 @@ const JobCard: React.FC<{ job: Job }> = ({ job }) => {
 // ─── Main Screen ───────────────────────────────────────────────────────────────
 const DashboardScreen: React.FC = () => {
   const { user, profiles, activeProfile } = useAuth();
+  const navigation = useNavigation<any>();
   const [searchQuery, setSearchQuery] = useState('');
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
@@ -138,9 +141,11 @@ const DashboardScreen: React.FC = () => {
 
   const isWorker = activeProfile?.profileCategory?.toLowerCase() === 'tasker';
 
-  React.useEffect(() => {
-    fetchDashboardData();
-  }, [activeProfile]);
+  useFocusEffect(
+    useCallback(() => {
+      fetchDashboardData();
+    }, [activeProfile])
+  );
 
   const fetchDashboardData = async () => {
     try {
@@ -226,10 +231,10 @@ const DashboardScreen: React.FC = () => {
                   ) : (
                     // Provider with jobsPosted > 0 sees full set
                     <>
-                      <QuickActionItem icon="add-circle-outline" label="Post a New Job" />
+                      <QuickActionItem icon="add-circle-outline" label="Post a New Job" onPress={() => navigation.navigate('PostJob')} />
                       <QuickActionItem icon="briefcase-outline" label="View My Jobs" iconColor="#F4C430" />
                       <QuickActionItem icon="people-outline" label="Browse Workers" iconColor="#38BDF8" />
-                      <QuickActionItem icon="rocket-outline" label="Become a Worker" iconColor="#4ADE80" />
+                      <QuickActionItem icon="rocket-outline" label="Become a Worker" iconColor="#4ADE80" onPress={() => navigation.navigate('Signup')} />
                     </>
                   )}
                 </View>
@@ -254,7 +259,7 @@ const DashboardScreen: React.FC = () => {
                   />
                 </View>
 
-                <TouchableOpacity style={styles.postJobBtn} activeOpacity={0.85}>
+                <TouchableOpacity style={styles.postJobBtn} activeOpacity={0.85} onPress={() => navigation.navigate('PostJob')}>
                   <Text style={styles.postJobText}>{isWorker ? 'Start a Job →' : 'Post a Job →'}</Text>
                 </TouchableOpacity>
               </View>

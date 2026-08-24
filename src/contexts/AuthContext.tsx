@@ -39,7 +39,7 @@ interface AuthContextType {
   login: (identifier: string, password: string, rememberMe?: boolean) => Promise<{ success: boolean; message?: string; profiles?: Profile[]; user?: User }>;
   forgotPassword: (email: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => Promise<void>;
-  refreshProfiles: () => Promise<Profile[]>;
+  updateProfiles: (profiles: Profile[]) => Promise<void>;
   isAuthenticated: boolean;
   rememberedPhone: string | null;
 }
@@ -185,19 +185,13 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     }
   };
 
-  const refreshProfiles = async (): Promise<Profile[]> => {
+  const updateProfiles = async (newProfiles: Profile[]) => {
     try {
-      const response = await api.get<Profile[]>(ENDPOINTS.USER_PROFILE.GET_ALL);
-      if (response.success && response.data) {
-        const updatedProfiles = response.data;
-        await AsyncStorage.setItem('profiles', JSON.stringify(updatedProfiles));
-        setProfiles(updatedProfiles);
-        return updatedProfiles;
-      }
+      setProfiles(newProfiles);
+      await AsyncStorage.setItem('profiles', JSON.stringify(newProfiles));
     } catch (error) {
-      console.error('Error refreshing profiles:', error);
+      console.error('Error updating profiles:', error);
     }
-    return profiles;
   };
 
   const logout = async () => {
@@ -225,7 +219,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
         login,
         forgotPassword,
         logout,
-        refreshProfiles,
+        updateProfiles,
         isAuthenticated: !!token,
         rememberedPhone,
       }}

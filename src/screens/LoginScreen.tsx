@@ -33,7 +33,7 @@ const LoginScreen: React.FC = () => {
   const [passwordError, setPasswordError] = useState('');
   const [globalError, setGlobalError] = useState('');
 
-  // Profile Selection Modal states (when jobsPosted === 0)
+  // Profile Selection Modal states
   const [profileModalVisible, setProfileModalVisible] = useState(false);
   const [profileList, setProfileList] = useState<Profile[]>([]);
   const [selectedProfileId, setSelectedProfileId] = useState<number | null>(null);
@@ -198,11 +198,11 @@ const LoginScreen: React.FC = () => {
 
             <View style={styles.socialButtonsContainer}>
               <TouchableOpacity style={styles.socialButton}>
-                <Ionicons name="logo-google" size={16} color="#FFF" style={styles.socialIcon} />
+                <Ionicons name="logo-google" size={16} color="#38BDF8" style={styles.socialIcon} />
                 <Text style={styles.socialButtonText}>Google</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.socialButton}>
-                <Ionicons name="logo-apple" size={16} color="#FFF" style={styles.socialIcon} />
+                <Ionicons name="logo-apple" size={16} color="#EF4444" style={styles.socialIcon} />
                 <Text style={styles.socialButtonText}>Apple</Text>
               </TouchableOpacity>
               <TouchableOpacity style={styles.socialButton}>
@@ -231,7 +231,7 @@ const LoginScreen: React.FC = () => {
         </ImageBackground>
       </ScrollView>
 
-      {/* ── Select Profile Modal (when jobsPosted === 0) ── */}
+      {/* ── Select Profile Modal ── */}
       <Modal visible={profileModalVisible} transparent={true} animationType="fade">
         <View style={styles.modalOverlay}>
           <View style={styles.modalCard}>
@@ -245,38 +245,40 @@ const LoginScreen: React.FC = () => {
             <Text style={styles.modalSubtitle}>Choose the profile you want to continue with</Text>
 
             {/* Profiles List */}
-            <View style={styles.profilesList}>
-              {profileList.map((p) => {
-                const isSelected = selectedProfileId === p.id;
-                const initial = p.profileName
-                  ? p.profileName.charAt(0).toUpperCase()
-                  : (p.profileCategory ? p.profileCategory.charAt(0).toUpperCase() : 'P');
-                const displayName = p.profileName || p.profileCategory || 'Default Profile';
+            <ScrollView style={{ maxHeight: 240, width: '100%', marginBottom: 18 }} showsVerticalScrollIndicator={false}>
+              <View style={styles.profilesList}>
+                {profileList.map((p) => {
+                  const isSelected = selectedProfileId === p.id;
+                  const initial = p.profileName
+                    ? p.profileName.charAt(0).toUpperCase()
+                    : (p.profileCategory ? p.profileCategory.charAt(0).toUpperCase() : 'P');
+                  const displayName = p.profileName || p.profileCategory || 'Default Profile';
 
-                return (
-                  <TouchableOpacity
-                    key={p.id}
-                    style={[styles.profileCard, isSelected && styles.profileCardActive]}
-                    activeOpacity={0.8}
-                    onPress={() => handleSelectProfile(p)}
-                  >
-                    <View style={[styles.profileInitialBadge, isSelected && styles.profileInitialBadgeActive]}>
-                      <Text style={[styles.profileInitialText, isSelected && styles.profileInitialTextActive]}>
-                        {initial}
+                  return (
+                    <TouchableOpacity
+                      key={p.id}
+                      style={[styles.profileCard, isSelected && styles.profileCardActive]}
+                      activeOpacity={0.8}
+                      onPress={() => handleSelectProfile(p)}
+                    >
+                      <View style={[styles.profileInitialBadge, isSelected && styles.profileInitialBadgeActive]}>
+                        <Text style={[styles.profileInitialText, isSelected && styles.profileInitialTextActive]}>
+                          {initial}
+                        </Text>
+                      </View>
+                      <Text style={[styles.profileNameText, isSelected && styles.profileNameTextActive]}>
+                        {displayName}
                       </Text>
-                    </View>
-                    <Text style={[styles.profileNameText, isSelected && styles.profileNameTextActive]}>
-                      {displayName}
-                    </Text>
-                    <Ionicons
-                      name="arrow-forward"
-                      size={18}
-                      color={isSelected ? '#F4C430' : '#4B5563'}
-                    />
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+                      <Ionicons
+                        name="arrow-forward"
+                        size={18}
+                        color={isSelected ? '#F4C430' : '#4B5563'}
+                      />
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
+            </ScrollView>
 
             {/* Cancel Button */}
             <TouchableOpacity
@@ -533,7 +535,6 @@ const styles = StyleSheet.create({
   profilesList: {
     width: '100%',
     gap: 10,
-    marginBottom: 18,
   },
   profileCard: {
     flexDirection: 'row',
