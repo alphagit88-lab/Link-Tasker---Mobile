@@ -93,8 +93,8 @@ const QuickActionItem: React.FC<{
   </>
 );
 
-const CategoryCard: React.FC<{ item: Category }> = ({ item }) => (
-  <TouchableOpacity style={styles.categoryCard} activeOpacity={0.75}>
+const CategoryCard: React.FC<{ item: Category; onPress?: () => void }> = ({ item, onPress }) => (
+  <TouchableOpacity style={styles.categoryCard} activeOpacity={0.75} onPress={onPress}>
     <View style={styles.categoryIconBg}>
       <Ionicons name={getCategoryIcon(item.img)} size={35} color="#FFFFFF" />
     </View>
@@ -268,7 +268,17 @@ const DashboardScreen: React.FC = () => {
               <Text style={styles.sectionLabel}>POPULAR CATEGORIES</Text>
               <View style={styles.categoriesGrid}>
                 {categories.map((cat) => (
-                  <CategoryCard key={cat.id} item={cat} />
+                  <CategoryCard
+                    key={cat.id}
+                    item={cat}
+                    onPress={() => {
+                      if (activeProfile?.profileCategory?.toLowerCase() === 'tasker') {
+                        navigation.navigate('BrowseJobs', { category: cat.name });
+                      } else {
+                        navigation.navigate('PostJob', { categoryId: cat.id, categoryName: cat.name });
+                      }
+                    }}
+                  />
                 ))}
               </View>
 

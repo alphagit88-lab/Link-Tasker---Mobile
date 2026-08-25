@@ -15,7 +15,7 @@ import {
   Modal,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute } from '@react-navigation/native';
 import { useAuth } from '../contexts/AuthContext';
 import { api } from '../config/api';
 import { ENDPOINTS } from '../config/endpoints';
@@ -87,6 +87,7 @@ const BottomProgressBar: React.FC<{ step: number, totalSteps: number }> = ({ ste
 
 const PostJobScreen: React.FC = () => {
   const navigation = useNavigation<any>();
+  const route = useRoute<any>();
   const { user, activeProfile } = useAuth();
 
   const [step, setStep] = useState(1);
@@ -171,7 +172,14 @@ const PostJobScreen: React.FC = () => {
   const fetchInitialData = async () => {
     try {
       const cats = await api.get<Category[]>(ENDPOINTS.DASHBOARD.CATEGORIES);
-      if (cats?.data) setCategories(cats.data);
+      if (cats?.data) {
+        setCategories(cats.data);
+        if (route.params?.categoryId && route.params?.categoryName) {
+          setCategoryId(route.params.categoryId);
+          setCategoryName(route.params.categoryName);
+          fetchJobTypes(route.params.categoryId);
+        }
+      }
 
       const tasks = await api.get<TaskType[]>(ENDPOINTS.TASK.TASK_TYPES);
       if (tasks?.data) setTaskTypes(tasks.data);
