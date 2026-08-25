@@ -28,6 +28,8 @@ const Header: React.FC<HeaderProps> = ({ showAvatar = false }) => {
 
   const isHomeActive = route.name === 'Dashboard';
   const isProfileActive = route.name === 'Profile';
+  const isBrowseJobsActive = route.name === 'BrowseJobs';
+  const isBrowseWorkersActive = route.name === 'BrowseWorkers';
 
   const initials = user?.name
     ? user.name.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase()
@@ -391,16 +393,28 @@ const Header: React.FC<HeaderProps> = ({ showAvatar = false }) => {
 
                 {activeProfile?.profileCategory?.toLowerCase() === 'tasker' ? (
                   <>
-                    <TouchableOpacity style={styles.menuItem}>
-                      <Text style={styles.menuItemText}>Browse Jobs</Text>
+                    <TouchableOpacity 
+                      style={[styles.menuItem, isBrowseJobsActive && styles.menuItemSelected]}
+                      onPress={() => {
+                        setMenuOpen(false);
+                        navigation.navigate('BrowseJobs');
+                      }}
+                    >
+                      <Text style={[styles.menuItemText, isBrowseJobsActive && styles.menuItemTextSelected]}>Browse Jobs</Text>
                     </TouchableOpacity>
                     <TouchableOpacity style={styles.menuItem}>
                       <Text style={styles.menuItemText}>My Earnings</Text>
                     </TouchableOpacity>
                   </>
                 ) : (
-                  <TouchableOpacity style={styles.menuItem}>
-                    <Text style={styles.menuItemText}>Browse Workers</Text>
+                  <TouchableOpacity
+                    style={[styles.menuItem, isBrowseWorkersActive && styles.menuItemSelected]}
+                    onPress={() => {
+                      setMenuOpen(false);
+                      navigation.navigate('BrowseWorkers');
+                    }}
+                  >
+                    <Text style={[styles.menuItemText, isBrowseWorkersActive && styles.menuItemTextSelected]}>Browse Workers</Text>
                   </TouchableOpacity>
                 )}
 

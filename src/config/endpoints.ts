@@ -21,6 +21,8 @@ export const ENDPOINTS = {
         TASK_TYPES: '/Task/task-types',
         PRICING_OPTIONS: '/Task/pricing-options',
         CREATE: '/Task',
+        BID: '/Task/bid',
+        GET_TASKERS: '/Task/get-taskers',
     },
     DASHBOARD: {
         STATS: '/Dashboard/stats',
@@ -28,5 +30,11 @@ export const ENDPOINTS = {
         CATEGORIES: '/Dashboard/categories',
         RECENT_JOBS: '/Dashboard/recent-jobs',
         TASKS: '/Dashboard/tasks',
-    }
+    },
+    BROWSE_JOBS: {
+        BROWSE: '/BrowseJobs/browse',
+    },
+    INVITATION: {
+        MY_ACTIVE_TASKS: '/Invitation/my-active-tasks',
+    },
 };

@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react';
+import React, { useState, useCallback, useEffect, useRef } from 'react';
 import {
   View,
   Text,
@@ -8,6 +8,8 @@ import {
   TextInput,
   ImageBackground,
   Platform,
+  Modal,
+  TouchableWithoutFeedback,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
@@ -43,15 +45,24 @@ interface DashboardStats {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 const getCategoryIcon = (faClass: string): keyof typeof Ionicons.glyphMap => {
-  switch (faClass) {
-    case 'fa-home': return 'home';
-    case 'fa-spa': return 'flower';
-    case 'fa-car': return 'car';
-    case 'fa-laptop-code': return 'laptop';
-    case 'fa-calendar-check': return 'calendar';
-    case 'fa-chalkboard-teacher': return 'easel';
-    default: return 'grid';
-  }
+  const map: Record<string, keyof typeof Ionicons.glyphMap> = {
+    'fa-car': 'car-sport-outline',
+    'fa-spa': 'flower-outline',
+    'fa-briefcase': 'briefcase-outline',
+    'fa-hard-hat': 'construct-outline',
+    'fa-shipping-fast': 'bicycle-outline',
+    'fa-chalkboard-teacher': 'book-outline',
+    'fa-calendar-check': 'calendar-outline',
+    'fa-home': 'home-outline',
+    'fa-concierge-bell': 'restaurant-outline',
+    'fa-ellipsis-h': 'grid-outline',
+    'fa-paw': 'paw-outline',
+    'fa-balance-scale': 'scale-outline',
+    'fa-user-shield': 'shield-checkmark-outline',
+    'fa-laptop-code': 'laptop-outline',
+    'fa-truck-moving': 'bus-outline',
+  };
+  return map[faClass] || 'grid-outline';
 };
 
 const normalizeStatus = (status: string): string => {
@@ -135,6 +146,11 @@ const DashboardScreen: React.FC = () => {
   const { user, profiles, activeProfile } = useAuth();
   const navigation = useNavigation<any>();
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<Category[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
+  const [searchDropdownOpen, setSearchDropdownOpen] = useState(false);
+  const [dropdownLayout, setDropdownLayout] = useState({ x: 0, y: 0, width: 0, height: 0 });
+  const searchWrapRef = useRef<View>(null);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [recentJobs, setRecentJobs] = useState<Job[]>([]);
@@ -146,6 +162,97 @@ const DashboardScreen: React.FC = () => {
       fetchDashboardData();
     }, [activeProfile])
   );
+
+  useEffect(() => {
+    const query = searchQuery.trim();
+    if (!query || selectedCategory?.name === query) {
+      setSearchResults([]);
+      return;
+    }
+
+    const timer = setTimeout(async () => {
+      try {
+        const res = await api.get<Category[]>(
+          `${ENDPOINTS.DASHBOARD.CATEGORIES}?search=${encodeURIComponent(query)}`
+        );
+        if (res.success && res.data) {
+          setSearchResults(res.data);
+        } else {
+          setSearchResults([]);
+        }
+      } catch (error) {
+        console.error('Error searching categories:', error);
+        setSearchResults([]);
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [searchQuery, selectedCategory]);
+
+  const handleSearchCategoryPick = (cat: Category) => {
+    setSelectedCategory(cat);
+    setSearchQuery(cat.name);
+    setSearchResults([]);
+    setSearchDropdownOpen(false);
+  };
+
+  const handlePopularCategoryPress = (cat: Category) => {
+    if (isWorker) {
+      navigation.navigate('BrowseJobs', { category: cat.name });
+    } else {
+      navigation.navigate('PostJob', { categoryId: cat.id, categoryName: cat.name });
+    }
+  };
+
+  const handleJobLaunchAction = () => {
+    if (selectedCategory) {
+      if (isWorker) {
+        navigation.navigate('BrowseJobs', { category: selectedCategory.name });
+      } else {
+        navigation.navigate('PostJob', {
+          categoryId: selectedCategory.id,
+          categoryName: selectedCategory.name,
+        });
+      }
+      setSelectedCategory(null);
+      setSearchQuery('');
+      return;
+    }
+
+    if (isWorker) {
+      navigation.navigate('BrowseJobs');
+    } else {
+      navigation.navigate('PostJob');
+    }
+  };
+
+  const handleSearchChange = (text: string) => {
+    setSearchQuery(text);
+    if (selectedCategory && text.trim() !== selectedCategory.name) {
+      setSelectedCategory(null);
+    }
+  };
+
+  const showSearchDropdown =
+    searchQuery.trim().length > 0 &&
+    selectedCategory?.name !== searchQuery.trim() &&
+    searchResults.length > 0;
+
+  useEffect(() => {
+    if (!showSearchDropdown) {
+      setSearchDropdownOpen(false);
+      return;
+    }
+
+    searchWrapRef.current?.measureInWindow((x, y, width, height) => {
+      setDropdownLayout({ x, y, width, height });
+      setSearchDropdownOpen(true);
+    });
+  }, [showSearchDropdown, searchResults]);
+
+  const closeSearchDropdown = () => {
+    setSearchDropdownOpen(false);
+  };
 
   const fetchDashboardData = async () => {
     try {
@@ -233,7 +340,7 @@ const DashboardScreen: React.FC = () => {
                     <>
                       <QuickActionItem icon="add-circle-outline" label="Post a New Job" onPress={() => navigation.navigate('PostJob')} />
                       <QuickActionItem icon="briefcase-outline" label="View My Jobs" iconColor="#F4C430" />
-                      <QuickActionItem icon="people-outline" label="Browse Workers" iconColor="#38BDF8" />
+                      <QuickActionItem icon="people-outline" label="Browse Workers" iconColor="#38BDF8" onPress={() => navigation.navigate('BrowseWorkers')} />
                       <QuickActionItem icon="rocket-outline" label="Become a Worker" iconColor="#4ADE80" onPress={() => navigation.navigate('Signup')} />
                     </>
                   )}
@@ -248,18 +355,20 @@ const DashboardScreen: React.FC = () => {
                 <Text style={styles.launchTitle}>Launch Your Request.</Text>
                 <Text style={styles.launchSubtitle}>Search a category or pick one below to get started</Text>
 
-                <View style={styles.searchBar}>
-                  <Ionicons name="search-outline" size={16} color="#6B7280" style={{ marginRight: 8 }} />
-                  <TextInput
-                    style={styles.searchInput}
-                    placeholder="Search task category..."
-                    placeholderTextColor="#6B7280"
-                    value={searchQuery}
-                    onChangeText={setSearchQuery}
-                  />
+                <View style={styles.searchWrap} ref={searchWrapRef} collapsable={false}>
+                  <View style={[styles.searchBar, searchQuery.length > 0 && styles.searchBarActive]}>
+                    <Ionicons name="search-outline" size={16} color="#6B7280" style={{ marginRight: 8 }} />
+                    <TextInput
+                      style={styles.searchInput}
+                      placeholder="Search task category..."
+                      placeholderTextColor="#6B7280"
+                      value={searchQuery}
+                      onChangeText={handleSearchChange}
+                    />
+                  </View>
                 </View>
 
-                <TouchableOpacity style={styles.postJobBtn} activeOpacity={0.85} onPress={() => navigation.navigate('PostJob')}>
+                <TouchableOpacity style={styles.postJobBtn} activeOpacity={0.85} onPress={handleJobLaunchAction}>
                   <Text style={styles.postJobText}>{isWorker ? 'Start a Job →' : 'Post a Job →'}</Text>
                 </TouchableOpacity>
               </View>
@@ -271,13 +380,7 @@ const DashboardScreen: React.FC = () => {
                   <CategoryCard
                     key={cat.id}
                     item={cat}
-                    onPress={() => {
-                      if (activeProfile?.profileCategory?.toLowerCase() === 'tasker') {
-                        navigation.navigate('BrowseJobs', { category: cat.name });
-                      } else {
-                        navigation.navigate('PostJob', { categoryId: cat.id, categoryName: cat.name });
-                      }
-                    }}
+                    onPress={() => handlePopularCategoryPress(cat)}
                   />
                 ))}
               </View>
@@ -309,6 +412,47 @@ const DashboardScreen: React.FC = () => {
           </View>
         </ImageBackground>
       </ScrollView>
+
+      <Modal
+        visible={searchDropdownOpen}
+        transparent
+        animationType="none"
+        onRequestClose={closeSearchDropdown}
+      >
+        <TouchableWithoutFeedback onPress={closeSearchDropdown}>
+          <View style={StyleSheet.absoluteFillObject} />
+        </TouchableWithoutFeedback>
+        <View
+          style={[
+            styles.searchDropdown,
+            {
+              top: dropdownLayout.y + dropdownLayout.height + 6,
+              left: dropdownLayout.x,
+              width: dropdownLayout.width,
+            },
+          ]}
+          pointerEvents="box-none"
+        >
+          <ScrollView
+            style={styles.searchDropdownScroll}
+            nestedScrollEnabled
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator
+          >
+            {searchResults.map((cat) => (
+              <TouchableOpacity
+                key={cat.id}
+                style={styles.searchDropdownItem}
+                activeOpacity={0.7}
+                onPress={() => handleSearchCategoryPick(cat)}
+              >
+                <Ionicons name={getCategoryIcon(cat.img)} size={18} color="#FFFFFF" />
+                <Text style={styles.searchDropdownText}>{cat.name}</Text>
+              </TouchableOpacity>
+            ))}
+          </ScrollView>
+        </View>
+      </Modal>
     </View>
   );
 };
@@ -486,6 +630,9 @@ const styles = StyleSheet.create({
     color: '#9CA3AF',
     marginBottom: 14,
   },
+  searchWrap: {
+    marginBottom: 10,
+  },
   searchBar: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -495,12 +642,42 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     borderWidth: 1,
     borderColor: 'rgba(80,80,60,0.6)',
-    marginBottom: 10,
+  },
+  searchBarActive: {
+    borderColor: '#F4C430',
   },
   searchInput: {
     flex: 1,
     color: '#FFFFFF',
     fontSize: 14,
+  },
+  searchDropdown: {
+    position: 'absolute',
+    backgroundColor: '#535353',
+    borderRadius: 12,
+    overflow: 'hidden',
+    zIndex: 9999,
+    elevation: 20,
+    shadowColor: '#000',
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.5,
+    shadowRadius: 8,
+  },
+  searchDropdownScroll: {
+    maxHeight: 260,
+  },
+  searchDropdownItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+  },
+  searchDropdownText: {
+    flex: 1,
+    color: '#FFFFFF',
+    fontSize: 14,
+    fontWeight: '500',
   },
   postJobBtn: {
     backgroundColor: '#F4C430',
