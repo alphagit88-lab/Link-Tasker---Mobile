@@ -120,6 +120,43 @@ class ApiClient {
   async delete<T>(endpoint: string): Promise<ApiResponse<T>> {
     return this.request<T>(endpoint, { method: 'DELETE' });
   }
+
+  async downloadBinary(endpoint: string): Promise<{ ok: boolean; data?: ArrayBuffer; message?: string }> {
+    const token = await this.getAuthToken();
+    const headers: Record<string, string> = {
+      Accept: 'application/pdf, application/octet-stream, */*',
+    };
+
+    if (token) {
+      headers['Authorization'] = `Bearer ${token}`;
+    }
+
+    try {
+      const url = endpoint.startsWith('http') ? endpoint : `${API_URL}${endpoint}`;
+      const response = await fetch(url, { method: 'GET', headers });
+
+      if (!response.ok) {
+        if (response.status === 401) {
+          DeviceEventEmitter.emit('auth_error');
+        }
+        const contentType = response.headers.get('content-type') || '';
+        if (contentType.includes('application/json')) {
+          const json = await response.json();
+          return { ok: false, message: json.message || `Download failed (${response.status})` };
+        }
+        return { ok: false, message: `Download failed (${response.status})` };
+      }
+
+      const data = await response.arrayBuffer();
+      return { ok: true, data };
+    } catch (error) {
+      console.error('[API Binary Download Error]', error);
+      return {
+        ok: false,
+        message: error instanceof Error ? error.message : 'Network error',
+      };
+    }
+  }
 }
 
 export const api = new ApiClient();

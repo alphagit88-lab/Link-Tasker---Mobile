@@ -11,6 +11,7 @@ import SignupClientScreen from '../screens/SignupClientScreen';
 import PostJobScreen from '../screens/PostJobScreen';
 import BrowseJobsScreen from '../screens/BrowseJobsScreen';
 import BrowseWorkersScreen from '../screens/BrowseWorkersScreen';
+import MyJobsScreen from '../screens/MyJobsScreen';
 import { navigationRef } from './navigationRef';
 
 const Stack = createNativeStackNavigator();
@@ -29,6 +30,7 @@ const AppNavigator: React.FC = () => {
         <Stack.Screen name="PostJob" component={PostJobScreen} />
         <Stack.Screen name="BrowseJobs" component={BrowseJobsScreen} />
         <Stack.Screen name="BrowseWorkers" component={BrowseWorkersScreen} />
+        <Stack.Screen name="MyJobs" component={MyJobsScreen} />
       </Stack.Navigator>
     </NavigationContainer>
   );

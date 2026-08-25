@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { Animated, StyleSheet, Text, View, TouchableOpacity } from 'react-native';
+import { Animated, Modal, StyleSheet, Text, View, TouchableOpacity } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 interface FloatingFormMessageProps {
@@ -7,6 +7,7 @@ interface FloatingFormMessageProps {
   type: 'error' | 'success';
   onClose: () => void;
   duration?: number;
+  overlay?: boolean;
 }
 
 const FloatingFormMessage: React.FC<FloatingFormMessageProps> = ({
@@ -14,6 +15,7 @@ const FloatingFormMessage: React.FC<FloatingFormMessageProps> = ({
   type,
   onClose,
   duration = 5000,
+  overlay = false,
 }) => {
   const translateY = useRef(new Animated.Value(100)).current;
   const opacity = useRef(new Animated.Value(0)).current;
@@ -60,10 +62,10 @@ const FloatingFormMessage: React.FC<FloatingFormMessageProps> = ({
   if (!message) return null;
 
   const isError = type === 'error';
-  const color = isError ? '#ef4444' : '#22c55e'; // Red for error, Green for success
+  const color = isError ? '#ef4444' : '#22c55e';
   const icon = isError ? 'close' : 'checkmark';
 
-  return (
+  const content = (
     <Animated.View style={[styles.container, { transform: [{ translateY }], opacity }]}>
       <TouchableOpacity activeOpacity={0.8} onPress={closeMessage}>
         <View style={[styles.box, { borderColor: color }]}>
@@ -73,9 +75,24 @@ const FloatingFormMessage: React.FC<FloatingFormMessageProps> = ({
       </TouchableOpacity>
     </Animated.View>
   );
+
+  if (overlay) {
+    return (
+      <Modal visible transparent animationType="none" statusBarTranslucent onRequestClose={closeMessage}>
+        <View style={styles.overlayRoot} pointerEvents="box-none">
+          {content}
+        </View>
+      </Modal>
+    );
+  }
+
+  return content;
 };
 
 const styles = StyleSheet.create({
+  overlayRoot: {
+    flex: 1,
+  },
   container: {
     position: 'absolute',
     bottom: 40,

@@ -334,12 +334,12 @@ const DashboardScreen: React.FC = () => {
                 <View>
                   {isWorker ? (
                     // Worker or New User (jobsPosted: 0) only sees View My Jobs
-                    <QuickActionItem icon="folder-outline" label="View My Jobs" iconColor="#F4C430" />
+                    <QuickActionItem icon="folder-outline" label="View My Jobs" iconColor="#F4C430" onPress={() => navigation.navigate('MyJobs')} />
                   ) : (
                     // Provider with jobsPosted > 0 sees full set
                     <>
                       <QuickActionItem icon="add-circle-outline" label="Post a New Job" onPress={() => navigation.navigate('PostJob')} />
-                      <QuickActionItem icon="briefcase-outline" label="View My Jobs" iconColor="#F4C430" />
+                      <QuickActionItem icon="briefcase-outline" label="View My Jobs" iconColor="#F4C430" onPress={() => navigation.navigate('MyJobs')} />
                       <QuickActionItem icon="people-outline" label="Browse Workers" iconColor="#38BDF8" onPress={() => navigation.navigate('BrowseWorkers')} />
                       <QuickActionItem icon="rocket-outline" label="Become a Worker" iconColor="#4ADE80" onPress={() => navigation.navigate('Signup')} />
                     </>

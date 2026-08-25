@@ -23,6 +23,11 @@ export const ENDPOINTS = {
         CREATE: '/Task',
         BID: '/Task/bid',
         GET_TASKERS: '/Task/get-taskers',
+        BIDS: '/Task/bids',
+        ACCEPT_BID: '/Task/accept-bid',
+        REJECT_BID: '/Task/reject-bid',
+        DELETE_JOB: '/Task/jobs',
+        DOWNLOAD_RECEIPT: '/Task/download-receipt',
     },
     DASHBOARD: {
         STATS: '/Dashboard/stats',
@@ -33,8 +38,10 @@ export const ENDPOINTS = {
     },
     BROWSE_JOBS: {
         BROWSE: '/BrowseJobs/browse',
+        MY_JOBS: '/BrowseJobs/my-jobs',
     },
     INVITATION: {
         MY_ACTIVE_TASKS: '/Invitation/my-active-tasks',
+        SEND_TASK_INVITATIONS: '/Invitation/send-task-invitations',
     },
 };

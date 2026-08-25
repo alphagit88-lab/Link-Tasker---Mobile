@@ -30,6 +30,7 @@ const Header: React.FC<HeaderProps> = ({ showAvatar = false }) => {
   const isProfileActive = route.name === 'Profile';
   const isBrowseJobsActive = route.name === 'BrowseJobs';
   const isBrowseWorkersActive = route.name === 'BrowseWorkers';
+  const isMyJobsActive = route.name === 'MyJobs';
 
   const initials = user?.name
     ? user.name.split(' ').map((n) => n[0]).slice(0, 2).join('').toUpperCase()
@@ -387,8 +388,14 @@ const Header: React.FC<HeaderProps> = ({ showAvatar = false }) => {
                   <Text style={[styles.menuItemText, isHomeActive && styles.menuItemTextSelected]}>Home</Text>
                 </TouchableOpacity>
 
-                <TouchableOpacity style={styles.menuItem}>
-                  <Text style={styles.menuItemText}>My Jobs</Text>
+                <TouchableOpacity
+                  style={[styles.menuItem, isMyJobsActive && styles.menuItemSelected]}
+                  onPress={() => {
+                    setMenuOpen(false);
+                    navigation.navigate('MyJobs');
+                  }}
+                >
+                  <Text style={[styles.menuItemText, isMyJobsActive && styles.menuItemTextSelected]}>My Jobs</Text>
                 </TouchableOpacity>
 
                 {activeProfile?.profileCategory?.toLowerCase() === 'tasker' ? (

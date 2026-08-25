@@ -276,9 +276,9 @@ const BrowseJobsScreen: React.FC = () => {
       });
 
       if (res?.success) {
-        showMessage('success', res.message || 'Your offer was submitted successfully.');
         closeOfferModal();
         fetchJobs();
+        showMessage('success', res.message || 'Your offer was submitted successfully.');
         return;
       }
 
@@ -457,13 +457,6 @@ const BrowseJobsScreen: React.FC = () => {
       </ScrollView>
 
       <Modal visible={offerModalVisible} transparent animationType="fade" onRequestClose={closeOfferModal}>
-        {message && (
-          <FloatingFormMessage
-            type={message.type}
-            message={message.text}
-            onClose={() => setMessage(null)}
-          />
-        )}
         <KeyboardAvoidingView
           style={styles.offerModalOverlay}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -594,6 +587,13 @@ const BrowseJobsScreen: React.FC = () => {
           </View>
         </KeyboardAvoidingView>
       </Modal>
+
+      <FloatingFormMessage
+        overlay
+        type={message?.type || 'error'}
+        message={message?.text || null}
+        onClose={() => setMessage(null)}
+      />
     </View>
   );
 };
