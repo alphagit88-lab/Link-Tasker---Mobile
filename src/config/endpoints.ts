@@ -28,6 +28,7 @@ export const ENDPOINTS = {
         REJECT_BID: '/Task/reject-bid',
         DELETE_JOB: '/Task/jobs',
         DOWNLOAD_RECEIPT: '/Task/download-receipt',
+        EARNINGS: '/Task/earnings',
     },
     DASHBOARD: {
         STATS: '/Dashboard/stats',

@@ -245,7 +245,8 @@ const MyJobsScreen: React.FC = () => {
   const [toastType, setToastType] = useState<'success' | 'error'>('success');
 
   const totalPages = Math.max(1, Math.ceil(totalCount / PAGE_SIZE));
-  const roleParam = activeProfile?.profileCategory?.toLowerCase() || 'task provider';
+  const isTasker = activeProfile?.profileCategory?.toLowerCase() === 'tasker';
+  const roleParam = isTasker ? 'tasker' : (activeProfile?.profileCategory?.toLowerCase() || 'task provider');
   const displayInitials = profile?.initials || getInitials(user?.name || '?');
   const displayName = profile?.name || user?.name || '';
 
@@ -523,6 +524,21 @@ const MyJobsScreen: React.FC = () => {
       );
     }
 
+    // Taskers don't own jobs, no delete button
+    if (isTasker) {
+      return (
+        <View style={styles.jobFooter}>
+          <Text style={styles.budgetDate}>{job.date}</Text>
+          {job.createdByName ? (
+            <View style={styles.clientNamePill}>
+              <Ionicons name="person-outline" size={11} color="#9CA3AF" style={{ marginRight: 4 }} />
+              <Text style={styles.clientNameText}>{job.createdByName}</Text>
+            </View>
+          ) : null}
+        </View>
+      );
+    }
+
     return (
       <View style={styles.jobFooter}>
         <Text style={styles.budgetDate}>{job.date}</Text>
@@ -725,9 +741,19 @@ const MyJobsScreen: React.FC = () => {
 
               {detailStatus === 'paymentpending' ? (
                 <View style={styles.paymentPendingBox}>
-                  <Ionicons name="wallet-outline" size={28} color="#fb923c" />
-                  <Text style={styles.paymentPendingTitle}>Payment Pending</Text>
-                  <Text style={styles.paymentPendingDesc}>Waiting for admin to confirm your payment.</Text>
+                  <View style={styles.paymentPendingIconBox}>
+                    <Ionicons name="time-outline" size={22} color="#fb923c" />
+                  </View>
+                  <View style={styles.paymentPendingTextCol}>
+                    <Text style={styles.paymentPendingTitle}>
+                      {isTasker ? 'Payment Verification Pending' : 'Payment Pending'}
+                    </Text>
+                    <Text style={styles.paymentPendingDesc}>
+                      {isTasker
+                        ? 'Work can begin after admin confirms client payment.'
+                        : 'Waiting for admin to confirm your payment.'}
+                    </Text>
+                  </View>
                 </View>
               ) : detailStatus === 'closed' ? (
                 renderClosedDetail()
@@ -852,14 +878,16 @@ const MyJobsScreen: React.FC = () => {
             </View>
 
             <View style={styles.bottomWrapper}>
-              <TouchableOpacity
-                style={styles.postJobBtn}
-                activeOpacity={0.85}
-                onPress={() => navigation.navigate('PostJob')}
-              >
-                <Ionicons name="add" size={20} color="#131313" style={{ marginRight: 6 }} />
-                <Text style={styles.postJobText}>Post New Job</Text>
-              </TouchableOpacity>
+              {!isTasker && (
+                <TouchableOpacity
+                  style={styles.postJobBtn}
+                  activeOpacity={0.85}
+                  onPress={() => navigation.navigate('PostJob')}
+                >
+                  <Ionicons name="add" size={20} color="#131313" style={{ marginRight: 6 }} />
+                  <Text style={styles.postJobText}>Post New Job</Text>
+                </TouchableOpacity>
+              )}
 
               <View style={styles.sectionHeaderRow}>
                 <Text style={styles.sectionTitle}>My Jobs</Text>
@@ -886,13 +914,15 @@ const MyJobsScreen: React.FC = () => {
                   <Ionicons name="file-tray-outline" size={56} color="#6B7280" style={{ marginBottom: 20 }} />
                   <Text style={styles.emptyTitle}>No jobs found</Text>
                   <Text style={styles.emptySubtitle}>Try a different search or filter</Text>
-                  <TouchableOpacity
-                    style={styles.emptyPostBtn}
-                    activeOpacity={0.85}
-                    onPress={() => navigation.navigate('PostJob')}
-                  >
-                    <Text style={styles.emptyPostBtnText}>Post your first job</Text>
-                  </TouchableOpacity>
+                  {!isTasker && (
+                    <TouchableOpacity
+                      style={styles.emptyPostBtn}
+                      activeOpacity={0.85}
+                      onPress={() => navigation.navigate('PostJob')}
+                    >
+                      <Text style={styles.emptyPostBtnText}>Post your first job</Text>
+                    </TouchableOpacity>
+                  )}
                 </View>
               ) : (
                 <View style={styles.jobsList}>
@@ -1614,26 +1644,40 @@ const styles = StyleSheet.create({
     flexShrink: 1,
   },
   paymentPendingBox: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
     borderWidth: 1,
-    borderColor: '#fb923c',
+    borderColor: 'rgba(251, 146, 60, 0.5)',
     borderRadius: 12,
     backgroundColor: 'rgba(251, 146, 60, 0.08)',
-    padding: 20,
-    alignItems: 'center',
+    padding: 14,
     marginBottom: 20,
+    gap: 12,
+  },
+  paymentPendingIconBox: {
+    width: 36,
+    height: 36,
+    borderRadius: 8,
+    backgroundColor: 'rgba(251, 146, 60, 0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    flexShrink: 0,
+    marginTop: 1,
+  },
+  paymentPendingTextCol: {
+    flex: 1,
   },
   paymentPendingTitle: {
     color: '#fb923c',
-    fontSize: 16,
+    fontSize: 14,
     fontFamily: 'LeagueSpartan_700Bold',
-    marginTop: 10,
-    marginBottom: 6,
+    marginBottom: 4,
   },
   paymentPendingDesc: {
     color: '#9CA3AF',
     fontSize: 13,
     fontFamily: 'LeagueSpartan_400Regular',
-    textAlign: 'center',
+    lineHeight: 18,
   },
   offersSectionHeader: {
     flexDirection: 'row',
@@ -1947,6 +1991,21 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontFamily: 'LeagueSpartan_400Regular',
     lineHeight: 20,
+  },
+  clientNamePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255, 255, 255, 0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255, 255, 255, 0.1)',
+    borderRadius: 100,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+  },
+  clientNameText: {
+    color: '#9CA3AF',
+    fontSize: 11,
+    fontFamily: 'LeagueSpartan_500Medium',
   },
 });
 
